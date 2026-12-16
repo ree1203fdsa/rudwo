@@ -191,7 +191,7 @@
     <section class="card">
       <h2>🏛 세금 · 국고</h2>
       <div class="muted">국고 (지금까지 걷은 세금)</div>
-      <div class="big good" id="treasuryTotal">0원</div>
+      <div class="big good" id="treasuryTotal">0N</div>
       <div id="treasuryKinds" style="margin:6px 0 10px"></div>
       <h3 style="font-size:14px;margin:12px 0 4px">판매세</h3>
       <p class="muted" style="margin:0">현재 <b id="curSalesTax">10</b>% — 상품이 팔릴 때마다 판매 금액에서 자동으로 떼어 국고로 들어갑니다.</p>
@@ -265,7 +265,7 @@
     <span>📅 <b id="day">1</b>일차</span>
     <span id="rateInfo">기준금리 <b id="baseRate">3.00</b>%</span>
     <span>신용점수 <b id="credit">700</b></span>
-    <span>순자산 <b id="netWorth">0</b>원</span>
+    <span>순자산 <b id="netWorth">0</b>N</span>
     <span id="saveState"></span>
   </div>
   <div class="controls">
@@ -282,20 +282,20 @@
 
   <section class="card">
     <h2>👛 지갑 (현금) <small>이자 없음</small></h2>
-    <div class="big" id="cash">0원</div>
+    <div class="big" id="cash">0N</div>
     <p class="muted" id="workDesc"></p>
     <div class="row">
       <button id="workBtn" onclick="work()">💼 아르바이트 하기</button>
       <span class="muted" id="workState"></span>
     </div>
-    <div class="stat"><span id="salaryLabel">주급</span><span id="salary">0원</span></div>
-    <div class="stat"><span id="livingLabel">하루 생활비</span><span id="living">0원</span></div>
+    <div class="stat"><span id="salaryLabel">주급</span><span id="salary">0N</span></div>
+    <div class="stat"><span id="livingLabel">하루 생활비</span><span id="living">0N</span></div>
   </section>
 
   <section class="card">
     <h2>💳 개인계좌 (입출금 통장) <small>연 <span id="chkRate">0.1</span>%</small></h2>
     <div class="muted">계좌번호 <b id="acctNo" style="color:var(--ink)"></b> · 예금주 <span id="acctName"></span></div>
-    <div class="big" id="checking">0원</div>
+    <div class="big" id="checking">0N</div>
     <div class="row">
       <input type="number" id="chkAmt" placeholder="금액" min="0" step="1000">
       <button onclick="deposit()">입금</button>
@@ -305,8 +305,8 @@
   </section>
 
   <section class="card" id="loanCard">
-    <h2><span id="loanTitle">📉 대출</span> <small>연 <span id="loanRate">0</span>% · 한도 <span id="loanLimit">0</span>원</small></h2>
-    <div class="big bad" id="loan">0원</div>
+    <h2><span id="loanTitle">📉 대출</span> <small>연 <span id="loanRate">0</span>% · 한도 <span id="loanLimit">0</span>N</small></h2>
+    <div class="big bad" id="loan">0N</div>
     <div class="row">
       <input type="number" id="loanAmt" placeholder="금액" min="0" step="10000">
       <button class="red" id="borrowBtn" onclick="borrow()">대출받기</button>
@@ -334,7 +334,7 @@
     <h2>🏪 내 상품 관리 <small>팔리면 판매세를 뺀 금액이 개인계좌로 들어옵니다</small></h2>
     <div class="row">
       <input id="pName" placeholder="상품명" maxlength="30">
-      <input type="number" id="pPrice" placeholder="가격 (원)" min="100" step="100">
+      <input type="number" id="pPrice" placeholder="가격 (N)" min="100" step="100">
       <input type="number" id="pStock" placeholder="재고 (개)" min="0" step="1">
     </div>
     <div class="row">
@@ -342,8 +342,8 @@
       <button onclick="addProduct()">상품 등록</button>
     </div>
     <div style="display:flex;gap:30px;margin:10px 0">
-      <div><div class="muted">누적 매출</div><b id="salesTotal">0원</b></div>
-      <div><div class="muted">낸 세금 (판매세 + 징수)</div><b id="taxPaidV" class="bad">0원</b></div>
+      <div><div class="muted">누적 매출</div><b id="salesTotal">0N</b></div>
+      <div><div class="muted">낸 세금 (판매세 + 징수)</div><b id="taxPaidV" class="bad">0N</b></div>
     </div>
     <table><thead><tr><th>상품</th><th>가격</th><th>재고</th><th>판매량</th><th></th></tr></thead>
     <tbody id="myProdBody"></tbody></table>
@@ -361,7 +361,7 @@
     <div class="stat" id="loanStat"><span>대출</span><span id="sLoan" class="bad"></span></div>
     <div class="stat"><span>누적 이자 수익</span><span id="sInt" class="good"></span></div>
     <div class="stat"><span>누적 이자 비용</span><span id="sIntCost" class="bad"></span></div>
-    <p class="muted">🎯 목표: 순자산 <b>1,000만원</b> 달성!</p>
+    <p class="muted">🎯 목표: 순자산 <b>10,000,000N</b> 달성!</p>
   </section>
 
   <section class="card">
@@ -408,7 +408,8 @@ let adminUsers = {}; // 관리자 화면 데이터
 
 // ===================== 공통 유틸 =====================
 const $ = id => document.getElementById(id);
-const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const UNIT = 'N';   // 화폐 단위
+const won = n => Math.round(n).toLocaleString('ko-KR') + UNIT;
 const amt = id => { const v = Math.floor(Number($(id).value)); return v>0?v:0; };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(t._h); t._h=setTimeout(()=>t.style.opacity=0,2000); }
@@ -677,7 +678,7 @@ function advance(){
 
   S.history.push(Math.round(netWorth()));
   if (S.history.length > 365) S.history.shift();
-  if (!S.won && netWorth() >= GOAL){ S.won = true; log(`🎉 ${S.day}일 만에 순자산 1,000만원 달성!`, 'good'); setTimeout(()=>alert(`🎉 축하합니다! ${S.day}일 만에 목표 달성!\n계속 플레이할 수 있습니다.`),50); }
+  if (!S.won && netWorth() >= GOAL){ S.won = true; log(`🎉 ${S.day}일 만에 순자산 10,000,000N 달성!`, 'good'); setTimeout(()=>alert(`🎉 축하합니다! ${S.day}일 만에 목표 달성!\n계속 플레이할 수 있습니다.`),50); }
   if (S.credit <= 300 && S.loan > loanLimit() + 100000 && S.checking + S.cash < S.living){
     S.gameOver = true; log('💥 파산했습니다. 새 게임을 시작하세요.', 'bad');
     setTimeout(()=>alert('💥 파산! 신용점수가 바닥나고 빚을 감당할 수 없습니다.'),50);
@@ -743,7 +744,7 @@ function drawChart(){
   ctx.font = `${11*dpr}px sans-serif`; ctx.fillStyle = '#6b7385'; ctx.strokeStyle = '#e3e6ec';
   for (let k=0;k<=4;k++){ const v=min+(max-min)*k/4, yy=y(v);
     ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(W,yy); ctx.stroke();
-    ctx.fillText((v/10000).toFixed(0)+'만', 4, yy+4); }
+    ctx.fillText((v/10000).toFixed(0)+'만N', 4, yy+4); }
   if (min < 0){ ctx.strokeStyle='#c93434'; ctx.beginPath(); ctx.moveTo(pad,y(0)); ctx.lineTo(W,y(0)); ctx.stroke(); }
   ctx.strokeStyle = '#2457d6'; ctx.lineWidth = 2*dpr; ctx.beginPath();
   data.forEach((v,i)=> i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v))); ctx.stroke();
@@ -945,7 +946,7 @@ async function mBan(key, on){
   } catch(e){ toast(e.message); }
 }
 async function mReset(key){
-  if (!confirm(`${idOf(key)}의 게임 진행을 처음(0원)으로 초기화할까요?`)) return;
+  if (!confirm(`${idOf(key)}의 게임 진행을 처음(0N)으로 초기화할까요?`)) return;
   try { await sendOp(key, {t:'reset'}); await afterAdmin(key, `${idOf(key)} 게임 초기화`); } catch(e){ toast(e.message); }
 }
 async function mDelete(key){
@@ -1106,7 +1107,7 @@ async function buyProduct(pid){
 }
 function readProductForm(name, price, stock){
   if (!name) return '상품명을 입력하세요';
-  if (!Number.isInteger(price) || price < 100 || price > 100_000_000) return '가격은 100원 ~ 1억원 사이로 입력하세요';
+  if (!Number.isInteger(price) || price < 100 || price > 100_000_000) return '가격은 100N ~ 100,000,000N 사이로 입력하세요';
   if (!Number.isInteger(stock) || stock < 0 || stock > 9999) return '재고는 0 ~ 9999개로 입력하세요';
   return '';
 }
@@ -1123,7 +1124,7 @@ async function addProduct(){
 }
 async function editProduct(pid){
   const p = PRODUCTS[pid]; if (!p) return;
-  const price = prompt(`「${p.name}」 새 가격 (원)`, p.price); if (price === null) return;
+  const price = prompt(`「${p.name}」 새 가격 (N)`, p.price); if (price === null) return;
   const stock = prompt(`「${p.name}」 새 재고 (개)`, p.stock); if (stock === null) return;
   const bad = readProductForm(p.name, Number(price), Number(stock)); if (bad) return toast(bad);
   try { await db('PATCH', `products/${pid}`, {price:Number(price), stock:Number(stock)}); toast('수정했습니다'); loadShop(true); }
