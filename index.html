@@ -161,6 +161,23 @@
     </section>
 
     <section class="card">
+      <h2>🕒 게임 시간 <small>모든 회원이 같은 날짜를 씁니다</small></h2>
+      <p id="clockInfo" style="margin:0 0 6px"></p>
+      <div class="row">
+        <select id="dayLen">
+          <option value="1440">하루 = 실제 24시간</option>
+          <option value="720">하루 = 12시간</option>
+          <option value="360">하루 = 6시간</option>
+          <option value="60">하루 = 1시간</option>
+          <option value="10">하루 = 10분</option>
+        </select>
+        <button onclick="setDayLength()">하루 길이 저장</button>
+      </div>
+      <div class="row"><button class="green" onclick="skipDay()">⏩ 모두 다음 날로 넘기기</button></div>
+      <p class="muted">회원이 접속해 있지 않은 동안 지난 날도 접속할 때 한꺼번에 처리됩니다 (주급·생활비 등, 최대 60일).</p>
+    </section>
+
+    <section class="card">
       <h2>🌐 경제 통제 <small>대상 회원 전체에 적용</small></h2>
       <div class="row">
         <select id="bulkTarget">
@@ -262,16 +279,13 @@
   <h1>🏦 은행 경제 시뮬레이터</h1>
   <div class="info">
     <span id="userBadge"></span>
-    <span>📅 <b id="day">1</b>일차</span>
+    <span>📅 <b id="day">1</b>일차 <span id="dayLeft" style="opacity:.75;font-size:12px"></span></span>
     <span id="rateInfo">기준금리 <b id="baseRate">3.00</b>%</span>
     <span>신용점수 <b id="credit">700</b></span>
     <span>순자산 <b id="netWorth">0</b>N</span>
     <span id="saveState"></span>
   </div>
   <div class="controls">
-    <button class="green" onclick="nextDay(1)">다음 날 ▶</button>
-    <button class="green" onclick="nextDay(7)">1주 ▶▶</button>
-    <button class="sec" onclick="resetGame()">새 게임</button>
     <button class="sec" onclick="logout()">로그아웃</button>
   </div>
 </header>
@@ -468,6 +482,7 @@ async function doSignup(){
   try {
     if (await db('GET', `users/${id.toLowerCase()}/profile/id`) !== null) return err.textContent = '이미 사용 중인 아이디입니다.';
     profile.pwHash = await sha256(id.toLowerCase() + ':' + pw);
+    await loadClock();
     const game = newState(type);
     await db('PUT', `users/${id.toLowerCase()}`, { profile, game });
     toast('회원가입 완료! 환영합니다 🎉');
@@ -532,7 +547,7 @@ async function flushSave(){
 function newState(type){
   const T = TYPES[type] || TYPES.personal;
   const s = {
-    type, day:1, cash:T.startCash, checking:T.startChk, loan:0,
+    type, day:globalDay(), cash:T.startCash, checking:T.startChk, loan:0,
     baseRate:3.0, credit:700, salary:T.salary, living:T.living,
     worked:false, overdue:0, interestEarned:0, interestPaid:0,
     history:[], log:[], won:false, gameOver:false, news:'',
@@ -596,8 +611,8 @@ function pay(n){
 
 // ===================== 행동 =====================
 function work(){
-  if (S.gameOver) return toast('파산 상태입니다. 새 게임을 시작하세요.');
-  if (S.worked) return toast('오늘은 이미 일했어요. 다음 날로 넘어가세요.');
+  if (S.gameOver) return toast('파산 상태입니다. 관리자에게 문의하세요.');
+  if (S.worked) return toast(`오늘은 이미 일했어요. ${timeLeft()} 뒤에 다음 날이 됩니다.`);
   S.worked = true;
   if (S.type === 'business'){
     const sales = 50000 + Math.floor(Math.random()*150000);
@@ -635,10 +650,28 @@ function repay(){
   log(`대출 상환 ${won(n)}`, 'good'); render(); save();
 }
 // ===================== 하루 진행 =====================
-function nextDay(n){
-  if (S.gameOver) return toast('파산 상태입니다. 새 게임을 시작하세요.');
-  for (let i=0;i<n;i++){ advance(); if (S.gameOver) break; }
-  render(); save();
+// 버튼으로 날짜를 넘기지 않는다. 모든 회원이 같은 "공용 시계"를 따른다.
+// 게임 날짜 = (지금 - 시작 시각) / 하루 길이 + 1. 하루 길이는 관리자가 settings/clock 에서 바꿈.
+const CLOCK_BASE = Date.UTC(2026, 11, 15, 15, 0, 0);   // 2026-12-16 00:00 (한국 시간)
+let CLOCK = {start: CLOCK_BASE, minutes: 1440};          // 기본: 실제 하루 = 게임 하루
+const MAX_CATCHUP = 60;                                  // 오래 접속 안 했을 때 한 번에 처리할 최대 일수
+const dayMs = () => CLOCK.minutes * 60000;
+const globalDay = () => Math.max(1, Math.floor((Date.now() - CLOCK.start) / dayMs()) + 1);
+function setClock(c){ CLOCK = Object.assign({start: CLOCK_BASE, minutes: 1440}, c || {}); }
+async function loadClock(){ setClock(await db('GET', 'settings/clock')); }
+function timeLeft(){
+  const ms = dayMs() - ((Date.now() - CLOCK.start) % dayMs());
+  const m = Math.ceil(ms / 60000), h = Math.floor(m / 60);
+  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
+}
+// 공용 날짜까지 밀린 날들을 처리. 처리한 일수를 돌려줌
+function catchUp(){
+  const g = globalDay();
+  if (S.day > g){ S.day = g; return 0; }           // 예전에 버튼으로 앞서간 회원은 날짜 번호만 맞춤
+  let n = 0;
+  while (S.day < g && n < MAX_CATCHUP && !S.gameOver){ advance(); n++; }
+  if (S.day < g) S.day = g;
+  return n;
 }
 function advance(){
   const r = rates();
@@ -750,10 +783,6 @@ function drawChart(){
   data.forEach((v,i)=> i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v))); ctx.stroke();
 }
 
-function resetGame(){
-  if (!confirm('진행 상황이 모두 사라집니다. 새 게임을 시작할까요?')) return;
-  S = newState(ME.type); render(); flushSave();
-}
 
 // ===================== 관리자 =====================
 // 관리자가 회원 게임을 직접 덮어쓰면 접속 중인 회원의 저장과 충돌하므로,
@@ -773,7 +802,7 @@ async function loadAdmin(){
   try {
     [adminUsers, adminSettings, adminTreasury, adminProducts] = await Promise.all([db('GET', 'users'), db('GET', 'settings'), db('GET', 'treasury'), db('GET', 'products')]);
     adminUsers = adminUsers || {}; adminSettings = adminSettings || {}; adminTreasury = adminTreasury || {}; adminProducts = adminProducts || {};
-    renderAdmin(); renderTaxAdmin();
+    setClock(adminSettings.clock); renderAdmin(); renderTaxAdmin(); renderClock();
     $('adminUpdated').textContent = '· ' + new Date().toLocaleTimeString('ko-KR') + ' 기준';
   } catch(e){ $('aBody').innerHTML = `<tr><td colspan="13" class="bad">${esc(e.message)}</td></tr>`; }
 }
@@ -971,6 +1000,26 @@ async function bulk(op, desc, t = $('bulkTarget').value){
   try { await Promise.all(keys.map(k=>sendOp(k, op))); await afterAdmin(null, `[일괄 ${label} ${keys.length}명] ${desc}`); } catch(e){ toast(e.message); }
 }
 
+// ---------- 게임 시간 ----------
+function renderClock(){
+  $('clockInfo').innerHTML = `현재 <b>${globalDay()}일차</b> · 다음 날까지 ${timeLeft()} · 하루 길이 ${CLOCK.minutes >= 60 ? CLOCK.minutes/60 + '시간' : CLOCK.minutes + '분'}`;
+  $('dayLen').value = String(CLOCK.minutes);
+}
+async function setDayLength(){
+  const minutes = Number($('dayLen').value), g = globalDay();
+  if (minutes === CLOCK.minutes) return toast('이미 그 길이입니다');
+  if (!confirm(`하루 길이를 바꿉니다. 지금(${g}일차)부터 새 길이로 날짜가 넘어갑니다.`)) return;
+  // 날짜 번호는 그대로 두고, 지금 이 순간부터 새 하루가 시작되도록 시작 시각을 다시 계산
+  const start = Date.now() - (g - 1) * minutes * 60000;
+  try { await db('PUT', 'settings/clock', {start, minutes}); await afterAdmin(null, `하루 길이 변경: ${$('dayLen').selectedOptions[0].text}`); } catch(e){ toast(e.message); }
+}
+async function skipDay(){
+  const g = globalDay();
+  if (!confirm(`모든 회원을 ${g}일차 → ${g+1}일차로 넘길까요?
+(주급·생활비 등이 하루치 처리됩니다)`)) return;
+  try { await db('PUT', 'settings/clock', {start: CLOCK.start - dayMs(), minutes: CLOCK.minutes}); await afterAdmin(null, `날짜 넘기기: ${g}일차 → ${g+1}일차`); } catch(e){ toast(e.message); }
+}
+
 // ---------- 세금 · 국고 ----------
 async function setSalesTax(){
   const v = Number($('salesTaxRate').value);
@@ -1148,9 +1197,10 @@ async function syncServer(){
   if (!ME || !S) return;
   const key = ME.id.toLowerCase();
   try {
-    const [prof, inbox, notice] = await Promise.all([db('GET',`users/${key}/profile`), db('GET',`users/${key}/inbox`), db('GET','settings/notice')]);
+    const [prof, inbox, notice, clock] = await Promise.all([db('GET',`users/${key}/profile`), db('GET',`users/${key}/inbox`), db('GET','settings/notice'), db('GET','settings/clock')]);
     if (!ME) return;
     showNotice(notice);
+    setClock(clock);
     if (!prof){ alert('계정이 삭제되었습니다.'); return logout(true); }
     if (prof.banned){ alert('관리자에 의해 계정이 정지되었습니다.' + (prof.banReason ? '\n사유: ' + prof.banReason : '')); return logout(true); }
     if (prof.pwHash !== ME.pwHash){ alert('비밀번호가 변경되었습니다. 다시 로그인하세요.'); return logout(); }
@@ -1163,6 +1213,12 @@ async function syncServer(){
       render(); await flushSave();
       if (msgs.length) alert('🛠 관리자 알림\n\n' + msgs.join('\n'));
     }
+    const before = S.day, passed = catchUp();
+    if (passed > 0 || S.day !== before){
+      render(); await flushSave();
+      if (passed > 0) toast(passed === 1 ? `📅 ${S.day}일차가 되었습니다` : `📅 ${passed}일이 지나 ${S.day}일차가 되었습니다`);
+    }
+    $('dayLeft').textContent = `(다음 날까지 ${timeLeft()})`;
   } catch(e){}
 }
 function applyOp(op){
