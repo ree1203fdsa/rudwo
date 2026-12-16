@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>은행 경제 시뮬레이터</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#1c2230;--muted:#6b7385;--line:#e3e6ec;--accent:#2457d6;--good:#1a8a4a;--bad:#c93434;--warn:#b7791f;--biz:#7b3fc9}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  .hidden{display:none!important}
+  header{background:#16213e;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:20px;margin:0;flex:1}
+  header .info{font-size:14px;opacity:.95;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  header .info b{color:#ffd66b}
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:bold;background:#e8ecf5;color:var(--ink)}
+  .badge.biz{background:var(--biz);color:#fff}
+  .badge.admin{background:var(--bad);color:#fff}
+  main{max-width:1150px;margin:0 auto;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h2{font-size:16px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+  .card h2 small{font-weight:normal;color:var(--muted);font-size:12px}
+  .big{font-size:26px;font-weight:bold;font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  input,select{flex:1;min-width:90px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-family:inherit}
+  button{padding:8px 12px;border:0;border-radius:6px;background:var(--accent);color:#fff;font-size:14px;cursor:pointer;font-family:inherit}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.5;cursor:default}
+  button.sec{background:#e8ecf5;color:var(--ink)}
+  button.red{background:var(--bad)}
+  button.green{background:var(--good)}
+  .muted{color:var(--muted);font-size:13px}
+  .stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .stat span:last-child{font-variant-numeric:tabular-nums;font-weight:bold}
+  .good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+  #log{max-height:260px;overflow:auto;font-size:13px}
+  #log div{padding:4px 0;border-bottom:1px solid var(--line)}
+  #log .d{color:var(--muted);margin-right:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+  td:first-child,th:first-child{text-align:left}
+  .wide{grid-column:1/-1}
+  #adminView td,#adminView th{white-space:nowrap}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .kpis .big{font-size:22px}
+  .admTable tbody tr:hover{background:#f7f9ff}
+  .modalBg{position:fixed;inset:0;background:rgba(10,15,30,.55);display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:8}
+  .modal{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:820px}
+  .modal h3{font-size:15px;margin:16px 0 6px}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+  .notice{background:#eaf1ff;border:1px solid #b9cdf7;border-radius:8px;padding:10px 14px;font-size:14px;grid-column:1/-1}
+  .authBox .notice{margin-bottom:14px}
+  canvas{width:100%;height:180px}
+  #news{background:#fff8e1;border:1px solid #f2d88c;border-radius:8px;padding:10px 14px;font-size:14px;grid-column:1/-1;display:none}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+  .controls{display:flex;gap:6px;flex-wrap:wrap}
+  #saveState{font-size:12px;opacity:.8}
+
+  /* 로그인 */
+  #authView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#16213e,#2457d6)}
+  .authBox{background:#fff;border-radius:14px;padding:28px;width:100%;max-width:400px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .authBox h1{margin:0 0 4px;font-size:22px;text-align:center}
+  .authBox .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
+  .tabs{display:flex;margin-bottom:16px;border-bottom:2px solid var(--line)}
+  .tabs button{flex:1;background:none;color:var(--muted);border-radius:0;padding:10px;font-weight:bold;border-bottom:2px solid transparent;margin-bottom:-2px}
+  .tabs button.on{color:var(--accent);border-color:var(--accent)}
+  .authBox label{display:block;font-size:13px;font-weight:bold;margin:10px 0 4px}
+  .authBox input{width:100%}
+  .authBox .submit{width:100%;margin-top:16px;padding:11px;font-size:15px}
+  .typeSel{display:flex;gap:8px}
+  .typeSel label{flex:1;margin:0;border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;font-weight:normal;text-align:center}
+  .typeSel input{display:none}
+  .typeSel label:has(input:checked){border-color:var(--accent);background:#eef3ff}
+  .typeSel label b{display:block;font-size:14px}
+  .typeSel label small{color:var(--muted);font-size:11px}
+  .err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<!-- ===================== 로그인 / 회원가입 ===================== -->
+<div id="authView">
+  <div class="authBox">
+    <h1>🏦 은행 경제 시뮬레이터</h1>
+    <div class="sub">로그인하면 진행 상황이 서버에 저장됩니다</div>
+    <div id="authNotice" class="notice hidden"></div>
+    <div class="tabs">
+      <button id="tabLogin" class="on" onclick="showTab('login')">로그인</button>
+      <button id="tabSignup" onclick="showTab('signup')">회원가입</button>
+    </div>
+
+    <form id="loginForm" onsubmit="event.preventDefault();doLogin()">
+      <label>아이디</label>
+      <input id="liId" autocomplete="username" required>
+      <label>비밀번호</label>
+      <input id="liPw" type="password" autocomplete="current-password" required>
+      <button class="submit" type="submit">로그인</button>
+    </form>
+
+    <form id="signupForm" class="hidden" onsubmit="event.preventDefault();doSignup()">
+      <label>회원 유형</label>
+      <div class="typeSel">
+        <label><input type="radio" name="mtype" value="personal" checked onchange="toggleBiz()"><b>👤 일반 회원</b><small>주급 + 아르바이트</small></label>
+        <label><input type="radio" name="mtype" value="business" onchange="toggleBiz()"><b>🏢 사업자 회원</b><small>가게 영업 · 사업자 대출</small></label>
+      </div>
+      <label>아이디 <span class="muted">(영문·숫자·_ 4~20자)</span></label>
+      <input id="suId" autocomplete="username" required>
+      <label>비밀번호 <span class="muted">(6자 이상)</span></label>
+      <input id="suPw" type="password" autocomplete="new-password" required>
+      <label>비밀번호 확인</label>
+      <input id="suPw2" type="password" autocomplete="new-password" required>
+      <label>이름(닉네임)</label>
+      <input id="suName" required maxlength="20">
+      <div id="bizFields" class="hidden">
+        <label>상호명</label>
+        <input id="suBizName" maxlength="30">
+        <label>사업자등록번호 <span class="muted">(000-00-00000)</span></label>
+        <input id="suBizNo" placeholder="123-45-67890" maxlength="12">
+        <div class="muted" style="margin-top:4px">⚠ 게임용 가상 번호를 입력하세요. 실제 사업자등록번호는 넣지 마세요.</div>
+      </div>
+      <button class="submit" type="submit">가입하기</button>
+    </form>
+    <div class="err" id="authErr"></div>
+  </div>
+</div>
+
+<!-- ===================== 관리자 ===================== -->
+<div id="adminView" class="hidden">
+  <header>
+    <h1>🛠 관리자 페이지</h1>
+    <div class="info"><span class="badge admin">관리자</span><span id="adminName"></span><span id="adminUpdated" class="muted" style="color:#cfd6e6"></span></div>
+    <div class="controls">
+      <button class="sec" onclick="loadAdmin()">🔄 새로고침</button>
+      <button class="sec" onclick="exportCSV()">📥 CSV 내보내기</button>
+      <button class="sec" onclick="logout()">로그아웃</button>
+    </div>
+  </header>
+  <main>
+    <section class="card wide">
+      <h2>📈 전체 현황</h2>
+      <div class="kpis">
+        <div><div class="muted">전체 회원</div><div class="big" id="aTotal">0</div></div>
+        <div><div class="muted">일반 / 사업자</div><div class="big"><span id="aPersonal">0</span> / <span id="aBiz">0</span></div></div>
+        <div><div class="muted">정지 계정</div><div class="big bad" id="aBanned">0</div></div>
+        <div><div class="muted">24시간 내 활동</div><div class="big" id="aActive">0</div></div>
+        <div><div class="muted">순자산 합계</div><div class="big" id="aSum">0</div></div>
+        <div><div class="muted">평균 순자산</div><div class="big" id="aAvg">0</div></div>
+        <div><div class="muted">대출 총액</div><div class="big bad" id="aLoan">0</div></div>
+        <div><div class="muted">목표 달성 / 파산</div><div class="big"><span class="good" id="aWon">0</span> / <span class="bad" id="aOver">0</span></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📢 공지사항 <small>모든 회원 화면 상단에 표시</small></h2>
+      <textarea id="noticeText" rows="3" placeholder="공지 내용을 입력하세요" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font-family:inherit;font-size:14px"></textarea>
+      <div class="row">
+        <button onclick="postNotice()">게시</button>
+        <button class="sec" onclick="clearNotice()">공지 내리기</button>
+      </div>
+      <p class="muted" id="noticeCur"></p>
+    </section>
+
+    <section class="card">
+      <h2>🌐 경제 통제 <small>대상 회원 전체에 적용</small></h2>
+      <div class="row">
+        <select id="bulkTarget">
+          <option value="all">대상: 전체 회원</option>
+          <option value="personal">대상: 일반 회원만</option>
+          <option value="business">대상: 사업자 회원만</option>
+        </select>
+      </div>
+      <div class="row">
+        <input type="number" id="bulkRate" placeholder="기준금리 (%)" step="0.25" min="0.5" max="8">
+        <button onclick="bulkRate()">기준금리 설정</button>
+      </div>
+      <div class="row">
+        <select id="bulkEvent"></select>
+        <button onclick="bulkEvent()">이벤트 발동</button>
+      </div>
+      <div class="row">
+        <input type="number" id="bulkMoney" placeholder="금액 (음수면 회수)" step="10000">
+        <button class="green" onclick="bulkMoney()">일괄 지급</button>
+      </div>
+      <div class="row">
+        <input id="bulkMsg" placeholder="전체 메시지">
+        <button onclick="bulkMsg()">보내기</button>
+      </div>
+      <p class="muted">접속 중인 회원에게는 10초 안에, 접속하지 않은 회원에게는 다음 로그인 때 적용됩니다.</p>
+    </section>
+
+    <section class="card">
+      <h2>🏛 세금 · 국고</h2>
+      <div class="muted">국고 (지금까지 걷은 세금)</div>
+      <div class="big good" id="treasuryTotal">0원</div>
+      <div id="treasuryKinds" style="margin:6px 0 10px"></div>
+      <h3 style="font-size:14px;margin:12px 0 4px">판매세</h3>
+      <p class="muted" style="margin:0">현재 <b id="curSalesTax">10</b>% — 상품이 팔릴 때마다 판매 금액에서 자동으로 떼어 국고로 들어갑니다.</p>
+      <div class="row">
+        <input type="number" id="salesTaxRate" placeholder="새 판매세율 (%)" min="0" max="50" step="1">
+        <button onclick="setSalesTax()">저장</button>
+      </div>
+      <h3 style="font-size:14px;margin:14px 0 4px">세금 징수</h3>
+      <div class="row">
+        <select id="taxTarget"><option value="all">전체 회원</option><option value="personal">일반 회원만</option><option value="business">사업자 회원만</option></select>
+        <select id="taxMode"><option value="pct">재산의 % (현금+계좌+적금)</option><option value="fixed">1인당 고정 금액</option></select>
+      </div>
+      <div class="row">
+        <input id="taxName" placeholder="세금 이름" value="재산세" style="max-width:120px">
+        <input type="number" id="taxValue" placeholder="% 또는 금액">
+        <button class="red" onclick="collectTax()">징수</button>
+      </div>
+      <p class="muted">돈이 모자란 회원은 있는 만큼만 내고 신용점수가 10 깎입니다.</p>
+    </section>
+
+    <section class="card">
+      <h2>🧾 세금 내역</h2>
+      <div id="treasuryLog" style="max-height:340px;overflow:auto;font-size:13px"></div>
+    </section>
+
+    <section class="card wide">
+      <h2>🛍 등록된 상품</h2>
+      <div style="overflow:auto">
+        <table><thead><tr><th>상품</th><th>판매자</th><th>가격</th><th>재고</th><th>판매량</th><th></th></tr></thead>
+        <tbody id="aProdBody"></tbody></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📋 관리자 활동 기록</h2>
+      <div id="adminLog" style="max-height:300px;overflow:auto;font-size:13px"></div>
+    </section>
+
+    <section class="card wide">
+      <h2>👥 회원 목록</h2>
+      <div class="row" style="margin-bottom:8px">
+        <input id="aSearch" placeholder="🔍 아이디 / 이름 / 상호 검색" oninput="renderAdmin()">
+        <select id="aFilter" onchange="renderAdmin()">
+          <option value="all">전체</option><option value="personal">일반 회원</option><option value="business">사업자 회원</option><option value="banned">정지 계정</option>
+        </select>
+        <select id="aSort" onchange="renderAdmin()">
+          <option value="net">순자산 순</option><option value="recent">최근 활동 순</option><option value="created">가입일 순</option><option value="loan">대출 많은 순</option><option value="id">아이디 순</option>
+        </select>
+      </div>
+      <div style="overflow:auto">
+      <table class="admTable">
+        <thead><tr><th>#</th><th>아이디</th><th>이름</th><th>유형</th><th>상호 / 사업자번호</th><th>상태</th><th>최근 활동</th><th>진행일</th><th>신용</th><th>순자산</th><th>대출</th><th>대기 명령</th><th></th></tr></thead>
+        <tbody id="aBody"><tr><td colspan="13" class="muted">불러오는 중…</td></tr></tbody>
+      </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 회원 상세 -->
+  <div id="modal" class="modalBg hidden" onclick="if(event.target===this)closeModal()">
+    <div class="modal" id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ===================== 게임 ===================== -->
+<div id="gameView" class="hidden">
+<header>
+  <h1>🏦 은행 경제 시뮬레이터</h1>
+  <div class="info">
+    <span id="userBadge"></span>
+    <span>📅 <b id="day">1</b>일차</span>
+    <span>기준금리 <b id="baseRate">3.00</b>%</span>
+    <span>신용점수 <b id="credit">700</b></span>
+    <span>순자산 <b id="netWorth">0</b>원</span>
+    <span id="saveState"></span>
+  </div>
+  <div class="controls">
+    <button class="green" onclick="nextDay(1)">다음 날 ▶</button>
+    <button class="green" onclick="nextDay(7)">1주 ▶▶</button>
+    <button class="sec" onclick="resetGame()">새 게임</button>
+    <button class="sec" onclick="logout()">로그아웃</button>
+  </div>
+</header>
+
+<main>
+  <div id="notice" class="notice hidden"></div>
+  <div id="news"></div>
+
+  <section class="card">
+    <h2>👛 지갑 (현금) <small>이자 없음</small></h2>
+    <div class="big" id="cash">0원</div>
+    <p class="muted" id="workDesc"></p>
+    <div class="row">
+      <button id="workBtn" onclick="work()">💼 아르바이트 하기</button>
+      <span class="muted" id="workState"></span>
+    </div>
+    <div class="stat"><span id="salaryLabel">주급</span><span id="salary">0원</span></div>
+    <div class="stat"><span id="livingLabel">하루 생활비</span><span id="living">0원</span></div>
+  </section>
+
+  <section class="card">
+    <h2>💳 개인계좌 (입출금 통장) <small>연 <span id="chkRate">0.1</span>%</small></h2>
+    <div class="muted">계좌번호 <b id="acctNo" style="color:var(--ink)"></b> · 예금주 <span id="acctName"></span></div>
+    <div class="big" id="checking">0원</div>
+    <div class="row">
+      <input type="number" id="chkAmt" placeholder="금액" min="0" step="1000">
+      <button onclick="deposit()">입금</button>
+      <button class="sec" onclick="withdraw()">출금</button>
+    </div>
+    <p class="muted">생활비와 대출 이자는 통장에서 먼저 빠져나가고, 부족하면 현금에서 나갑니다.</p>
+  </section>
+
+  <section class="card">
+    <h2>🐷 자유 적금 <small>연 <span id="savRate">0</span>% · 매일 복리</small></h2>
+    <div class="big" id="savings">0원</div>
+    <div class="row">
+      <input type="number" id="savAmt" placeholder="금액 (통장에서 이동)" min="0" step="1000">
+      <button onclick="toSavings()">넣기</button>
+      <button class="sec" onclick="fromSavings()">빼기</button>
+    </div>
+    <p class="muted">중도 인출 시 수수료 1%가 붙습니다.</p>
+  </section>
+
+  <section class="card">
+    <h2>🔒 정기예금 <small>만기까지 묶임 · 높은 금리</small></h2>
+    <div class="row">
+      <input type="number" id="fdAmt" placeholder="금액" min="0" step="10000">
+      <select id="fdTerm">
+        <option value="14">14일</option>
+        <option value="30">30일</option>
+        <option value="60">60일</option>
+      </select>
+      <button onclick="openFD()">가입</button>
+    </div>
+    <p class="muted" id="fdPreview"></p>
+    <table id="fdTable"><thead><tr><th>원금</th><th>금리</th><th>만기</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card">
+    <h2><span id="loanTitle">📉 대출</span> <small>연 <span id="loanRate">0</span>% · 한도 <span id="loanLimit">0</span>원</small></h2>
+    <div class="big bad" id="loan">0원</div>
+    <div class="row">
+      <input type="number" id="loanAmt" placeholder="금액" min="0" step="10000">
+      <button class="red" onclick="borrow()">대출받기</button>
+      <button class="sec" onclick="repay()">상환</button>
+    </div>
+    <p class="muted">이자는 매일 붙습니다. 이자를 못 내면 연체 → 신용점수 하락. 빚을 감당 못 하면 파산!</p>
+  </section>
+
+  <section class="card">
+    <h2>📈 주식 시장 <small>통장 잔액으로 거래 · 수수료 0.3%</small></h2>
+    <table id="stockTable"><thead><tr><th>종목</th><th>가격</th><th>변동</th><th>보유</th><th>평가액</th></tr></thead><tbody></tbody></table>
+    <div class="row">
+      <select id="stockSel"></select>
+      <input type="number" id="stockQty" placeholder="수량" min="1" step="1">
+      <button onclick="buyStock()">매수</button>
+      <button class="sec" onclick="sellStock()">매도</button>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>🛒 상점 <small>사업자 회원이 등록한 상품 · 결제는 개인계좌에서 · 회원끼리 송금은 불가</small></h2>
+    <div class="row" style="margin-bottom:8px">
+      <input id="shopSearch" placeholder="🔍 상품 / 상호 검색" oninput="renderShop()">
+      <button class="sec" onclick="loadShop(true)">새로고침</button>
+    </div>
+    <div style="overflow:auto">
+      <table><thead><tr><th>상품</th><th>판매자</th><th>가격</th><th>재고</th><th>수량</th><th></th></tr></thead>
+      <tbody id="shopBody"><tr><td colspan="6" class="muted">불러오는 중…</td></tr></tbody></table>
+    </div>
+    <p class="muted">상품 가격에는 판매세 <b id="shopTax">10</b>%가 포함되어 있으며, 판매자가 받을 금액에서 빠져 국고로 들어갑니다.</p>
+    <h3 style="font-size:14px;margin:14px 0 6px">🧾 내 구매 내역</h3>
+    <div id="myPurchases" style="max-height:160px;overflow:auto;font-size:13px"></div>
+  </section>
+
+  <section class="card wide hidden" id="myShopCard">
+    <h2>🏪 내 상품 관리 <small>팔리면 판매세를 뺀 금액이 개인계좌로 들어옵니다</small></h2>
+    <div class="row">
+      <input id="pName" placeholder="상품명" maxlength="30">
+      <input type="number" id="pPrice" placeholder="가격 (원)" min="100" step="100">
+      <input type="number" id="pStock" placeholder="재고 (개)" min="0" step="1">
+    </div>
+    <div class="row">
+      <input id="pDesc" placeholder="설명 (선택)" maxlength="60">
+      <button onclick="addProduct()">상품 등록</button>
+    </div>
+    <div style="display:flex;gap:30px;margin:10px 0">
+      <div><div class="muted">누적 매출</div><b id="salesTotal">0원</b></div>
+      <div><div class="muted">낸 세금 (판매세 + 징수)</div><b id="taxPaidV" class="bad">0원</b></div>
+    </div>
+    <table><thead><tr><th>상품</th><th>가격</th><th>재고</th><th>판매량</th><th></th></tr></thead>
+    <tbody id="myProdBody"></tbody></table>
+  </section>
+
+  <section class="card wide">
+    <h2>📊 순자산 추이</h2>
+    <canvas id="chart" width="1100" height="180"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>🧾 자산 요약</h2>
+    <div class="stat"><span>현금</span><span id="sCash"></span></div>
+    <div class="stat"><span>입출금 통장</span><span id="sChk"></span></div>
+    <div class="stat"><span>적금</span><span id="sSav"></span></div>
+    <div class="stat"><span>정기예금</span><span id="sFd"></span></div>
+    <div class="stat"><span>주식</span><span id="sStock"></span></div>
+    <div class="stat"><span>대출</span><span id="sLoan" class="bad"></span></div>
+    <div class="stat"><span>누적 이자 수익</span><span id="sInt" class="good"></span></div>
+    <div class="stat"><span>누적 이자 비용</span><span id="sIntCost" class="bad"></span></div>
+    <p class="muted">🎯 목표: 순자산 <b>1,000만원</b> 달성!</p>
+  </section>
+
+  <section class="card">
+    <h2>📜 거래 기록</h2>
+    <div id="log"></div>
+  </section>
+</main>
+</div>
+<div id="toast"></div>
+
+<script>
+// ===================== 설정 =====================
+const DB_URL = 'https://rudwo-c0f78-default-rtdb.asia-southeast1.firebasedatabase.app';
+const DB_ROOT = 'bankSim';                 // DB 안에서 이 게임이 쓰는 폴더
+const ADMIN_ID = 'ree1203fdsa';
+// 관리자 비밀번호는 원문 대신 SHA-256(아이디:비밀번호) 해시로만 보관
+const ADMIN_HASH = 'f101ef2ad485f9e10dc54929feda9b6ffb764ac4325ba9735bcf7d9aa10acf97';
+const GOAL = 10_000_000;
+
+// 회원 유형별 규칙
+const TYPES = {
+  personal: { label:'일반 회원', startCash:0, startChk:0, salary:350000, living:30000,
+              loanMul:1, loanRateAdj:0, workName:'💼 아르바이트 하기',
+              workDesc:'아르바이트는 하루에 한 번. 7일마다 주급이 들어옵니다.',
+              salaryLabel:'주급', livingLabel:'하루 생활비', loanTitle:'📉 개인 대출' },
+  business: { label:'사업자 회원', startCash:0, startChk:0, salary:0, living:60000,
+              loanMul:2.5, loanRateAdj:-0.5, workName:'🏪 가게 영업하기',
+              workDesc:'가게 영업은 하루에 한 번 (매출 변동 큼). 주급이 없는 대신 사업자 대출 한도가 2.5배, 금리 0.5%p 우대.',
+              salaryLabel:'주급', livingLabel:'하루 운영비', loanTitle:'🏢 사업자 대출' },
+};
+
+const STOCK_DEFS = [
+  {id:'TECH', name:'한빛전자', price:50000, vol:0.035, drift:0.0008},
+  {id:'FOOD', name:'든든식품', price:20000, vol:0.012, drift:0.0003},
+  {id:'BIO',  name:'새싹바이오', price:8000,  vol:0.07,  drift:0.0005},
+];
+const NEWS = [
+  {t:'중앙은행이 기준금리를 0.25%p 인상했습니다.', rate:+0.25, market:-0.02},
+  {t:'중앙은행이 기준금리를 0.25%p 인하했습니다.', rate:-0.25, market:+0.02},
+  {t:'경기 호황! 주식 시장이 전반적으로 상승합니다.', market:+0.06},
+  {t:'경기 침체 우려로 주식 시장이 하락합니다.', market:-0.07},
+  {t:'물가 상승! 생활비(운영비)가 10% 올랐습니다.', rate:+0.1, living:1.1},
+  {t:'경기가 좋아 주급이 5% 인상되었습니다.', salary:1.05},
+  {t:'신약 임상 성공 소식! 새싹바이오 급등.', stock:{BIO:+0.25}},
+  {t:'반도체 수요 급감. 한빛전자 하락.', stock:{TECH:-0.12}},
+];
+
+let S = null;        // 게임 상태
+let ME = null;       // 로그인한 회원 프로필
+let adminUsers = {}; // 관리자 화면 데이터
+
+// ===================== 공통 유틸 =====================
+const $ = id => document.getElementById(id);
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const amt = id => { const v = Math.floor(Number($(id).value)); return v>0?v:0; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(t._h); t._h=setTimeout(()=>t.style.opacity=0,2000); }
+
+async function sha256(text){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// ===================== Firebase REST =====================
+async function db(method, path, body){
+  const res = await fetch(`${DB_URL}/${DB_ROOT}/${path}.json`, {
+    method, headers:{'Content-Type':'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (res.status === 401) throw new Error('DB 접근 권한이 없습니다. Firebase 보안 규칙을 확인하세요.');
+  if (!res.ok) throw new Error('DB 오류 (' + res.status + ')');
+  return res.json();
+}
+
+// ===================== 로그인 / 회원가입 =====================
+function showTab(t){
+  $('loginForm').classList.toggle('hidden', t!=='login');
+  $('signupForm').classList.toggle('hidden', t!=='signup');
+  $('tabLogin').classList.toggle('on', t==='login');
+  $('tabSignup').classList.toggle('on', t==='signup');
+  $('authErr').textContent = '';
+}
+function toggleBiz(){
+  const biz = document.querySelector('input[name=mtype]:checked').value === 'business';
+  $('bizFields').classList.toggle('hidden', !biz);
+  $('suBizName').required = biz; $('suBizNo').required = biz;
+}
+$('suBizNo')?.addEventListener('input', e=>{
+  const d = e.target.value.replace(/\D/g,'').slice(0,10);
+  e.target.value = d.length>5 ? `${d.slice(0,3)}-${d.slice(3,5)}-${d.slice(5)}` : d.length>3 ? `${d.slice(0,3)}-${d.slice(3)}` : d;
+});
+
+async function doSignup(){
+  const err = $('authErr'); err.textContent = '';
+  const id = $('suId').value.trim(), pw = $('suPw').value, pw2 = $('suPw2').value;
+  const name = $('suName').value.trim();
+  const type = document.querySelector('input[name=mtype]:checked').value;
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) return err.textContent = '아이디는 영문·숫자·_ 4~20자로 입력하세요.';
+  if (id.toLowerCase() === ADMIN_ID.toLowerCase()) return err.textContent = '사용할 수 없는 아이디입니다.';
+  if (pw.length < 6) return err.textContent = '비밀번호는 6자 이상이어야 합니다.';
+  if (pw !== pw2) return err.textContent = '비밀번호가 일치하지 않습니다.';
+  if (!name) return err.textContent = '이름을 입력하세요.';
+  const profile = { id, name, type, created: new Date().toISOString().slice(0,10), accountNo: genAccountNo(type) };
+  if (type === 'business'){
+    profile.bizName = $('suBizName').value.trim();
+    profile.bizNo = $('suBizNo').value.trim();
+    if (!profile.bizName) return err.textContent = '상호명을 입력하세요.';
+    if (!/^\d{3}-\d{2}-\d{5}$/.test(profile.bizNo)) return err.textContent = '사업자등록번호 형식이 올바르지 않습니다 (000-00-00000).';
+  }
+  try {
+    if (await db('GET', `users/${id.toLowerCase()}/profile/id`) !== null) return err.textContent = '이미 사용 중인 아이디입니다.';
+    profile.pwHash = await sha256(id.toLowerCase() + ':' + pw);
+    const game = newState(type);
+    await db('PUT', `users/${id.toLowerCase()}`, { profile, game });
+    toast('회원가입 완료! 환영합니다 🎉');
+    enterGame(profile, game);
+  } catch(e){ err.textContent = e.message; }
+}
+
+async function doLogin(){
+  const err = $('authErr'); err.textContent = '';
+  const id = $('liId').value.trim(), pw = $('liPw').value;
+  const key = id.toLowerCase();
+  try {
+    const hash = await sha256(key + ':' + pw);
+    if (key === ADMIN_ID.toLowerCase()){
+      if (hash !== ADMIN_HASH) return err.textContent = '아이디 또는 비밀번호가 틀렸습니다.';
+      remember({admin:true, h:hash}); return enterAdmin();
+    }
+    const user = await db('GET', `users/${key}`);
+    if (!user || !user.profile || user.profile.pwHash !== hash) return err.textContent = '아이디 또는 비밀번호가 틀렸습니다.';
+    if (user.profile.banned) return err.textContent = '정지된 계정입니다.' + (user.profile.banReason ? ' (사유: ' + user.profile.banReason + ')' : '');
+    user.profile.lastLogin = Date.now();
+    db('PUT', `users/${key}/profile/lastLogin`, user.profile.lastLogin).catch(()=>{});
+    if (!user.profile.accountNo){   // 예전에 가입한 회원은 로그인할 때 계좌번호 발급
+      user.profile.accountNo = genAccountNo(user.profile.type);
+      await db('PUT', `users/${key}/profile/accountNo`, user.profile.accountNo);
+    }
+    remember({id:key, h:hash});
+    enterGame(user.profile, user.game);
+  } catch(e){ err.textContent = e.message; }
+}
+
+function remember(v){ try { sessionStorage.setItem('bankSession', JSON.stringify(v)); } catch(e){} }
+function logout(skipSave){
+  try { sessionStorage.removeItem('bankSession'); } catch(e){}
+  stopSync(); closeModal();
+  if (!skipSave) flushSave(); else { clearTimeout(saveTimer); saveTimer = null; }
+  ME = null; S = null;
+  $('gameView').classList.add('hidden'); $('adminView').classList.add('hidden'); $('authView').classList.remove('hidden');
+  $('liPw').value = ''; showTab('login');
+}
+
+// ===================== 저장 =====================
+let saveTimer = null, saving = false;
+function save(){
+  if (!ME) return;
+  $('saveState').textContent = '저장 대기…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 700);
+}
+async function flushSave(){
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!ME || !S) return;
+  try {
+    $('saveState').textContent = '저장 중…';
+    S.updated = Date.now();
+    await db('PUT', `users/${ME.id.toLowerCase()}/game`, S);
+    $('saveState').textContent = '☁ 저장됨';
+  } catch(e){ $('saveState').textContent = '⚠ 저장 실패'; toast(e.message); }
+}
+
+// ===================== 게임 상태 =====================
+function newState(type){
+  const T = TYPES[type] || TYPES.personal;
+  const s = {
+    type, day:1, cash:T.startCash, checking:T.startChk, savings:0, loan:0, fds:[],
+    baseRate:3.0, credit:700, salary:T.salary, living:T.living,
+    worked:false, overdue:0, interestEarned:0, interestPaid:0,
+    stocks: STOCK_DEFS.map(s=>({id:s.id, price:s.price, prev:s.price, qty:0, cost:0})),
+    history:[], log:[], won:false, gameOver:false, news:'',
+    purchases:[], salesTotal:0, taxPaid:0
+  };
+  s.history = [s.cash + s.checking];
+  s.log = [{d:1, m:`게임 시작! (${T.label}) 현금 ${won(T.startCash)}, 통장 ${won(T.startChk)}`, c:''}];
+  return s;
+}
+// Firebase는 빈 배열/빈 값을 저장하지 않으므로 불러올 때 기본값을 채워 넣음
+function normalize(g, type){
+  const base = newState(type);
+  if (!g) return base;
+  const s = Object.assign({}, base, g);
+  s.type = type;
+  s.fds = Array.isArray(g.fds) ? g.fds : Object.values(g.fds || {});
+  s.history = Array.isArray(g.history) ? g.history : Object.values(g.history || {});
+  s.log = Array.isArray(g.log) ? g.log : Object.values(g.log || {});
+  s.purchases = Array.isArray(g.purchases) ? g.purchases : Object.values(g.purchases || {});
+  if (!Array.isArray(g.stocks)) s.stocks = base.stocks;
+  return s;
+}
+
+function enterGame(profile, game){
+  ME = profile; S = normalize(game, profile.type);
+  $('authView').classList.add('hidden'); $('adminView').classList.add('hidden'); $('gameView').classList.remove('hidden');
+  applyTypeUI();
+  $('saveState').textContent = '☁ 저장됨';
+  render();
+  lastShopJson = '';
+  startSync();
+}
+
+// ===================== 금리 =====================
+const T_ = () => TYPES[S.type] || TYPES.personal;
+const rates = () => ({
+  chk: 0.1,
+  sav: Math.max(0.5, S.baseRate + 0.5),
+  fd: t => Math.max(1, S.baseRate + (t>=60?2.0:t>=30?1.5:1.0)),
+  loan: Math.max(2, S.baseRate + 4 + (700 - S.credit)/50 + T_().loanRateAdj),
+});
+const loanLimit = () => Math.max(0, Math.round(((S.credit - 400) * 10000 + Math.max(S.salary,250000)*4) * T_().loanMul / 1000) * 1000);
+function log(msg, cls=''){ S.log.unshift({d:S.day, m:msg, c:cls}); if(S.log.length>150) S.log.pop(); }
+const stockValue = () => S.stocks.reduce((a,s)=>a+s.price*s.qty,0);
+const fdValue = () => S.fds.reduce((a,f)=>a+f.amt,0);
+const netWorth = () => S.cash + S.checking + S.savings + fdValue() + stockValue() - S.loan;
+const nameOf = id => STOCK_DEFS.find(d=>d.id===id).name;
+function pay(n){
+  if (S.checking + S.cash < n) return false;
+  const fromChk = Math.min(S.checking, n);
+  S.checking -= fromChk; S.cash -= (n - fromChk);
+  return true;
+}
+
+// ===================== 행동 =====================
+function work(){
+  if (S.gameOver) return toast('파산 상태입니다. 새 게임을 시작하세요.');
+  if (S.worked) return toast('오늘은 이미 일했어요. 다음 날로 넘어가세요.');
+  S.worked = true;
+  if (S.type === 'business'){
+    const sales = 50000 + Math.floor(Math.random()*150000);
+    S.cash += sales; log(`가게 매출 +${won(sales)}`, 'good');
+  } else {
+    const p = 40000 + Math.floor(Math.random()*30000);
+    S.cash += p; log(`아르바이트 수입 +${won(p)}`, 'good');
+  }
+  render(); save();
+}
+function deposit(){
+  const n = amt('chkAmt'); if(!n) return toast('금액을 입력하세요');
+  if (n > S.cash) return toast('현금이 부족합니다');
+  S.cash -= n; S.checking += n; log(`통장 입금 ${won(n)}`); render(); save();
+}
+function withdraw(){
+  const n = amt('chkAmt'); if(!n) return toast('금액을 입력하세요');
+  if (n > S.checking) return toast('통장 잔액이 부족합니다');
+  S.checking -= n; S.cash += n; log(`통장 출금 ${won(n)}`); render(); save();
+}
+function toSavings(){
+  const n = amt('savAmt'); if(!n) return toast('금액을 입력하세요');
+  if (n > S.checking) return toast('통장 잔액이 부족합니다');
+  S.checking -= n; S.savings += n; log(`적금 납입 ${won(n)}`); render(); save();
+}
+function fromSavings(){
+  const n = amt('savAmt'); if(!n) return toast('금액을 입력하세요');
+  if (n > S.savings) return toast('적금 잔액이 부족합니다');
+  const fee = Math.round(n*0.01);
+  S.savings -= n; S.checking += n - fee;
+  log(`적금 인출 ${won(n)} (수수료 ${won(fee)})`, 'warn'); render(); save();
+}
+function openFD(){
+  const n = amt('fdAmt'); if(n < 10000) return toast('최소 10,000원부터 가입 가능');
+  if (n > S.checking) return toast('통장 잔액이 부족합니다');
+  const term = Number($('fdTerm').value), r = rates().fd(term);
+  S.checking -= n;
+  S.fds.push({amt:n, rate:r, start:S.day, end:S.day+term});
+  log(`정기예금 가입 ${won(n)} · ${term}일 · 연 ${r.toFixed(2)}%`); render(); save();
+}
+function cancelFD(i){
+  const f = S.fds[i];
+  if(!confirm('중도해지하면 이자 없이 원금의 98%만 돌려받습니다. 해지할까요?')) return;
+  const back = Math.round(f.amt*0.98);
+  S.checking += back; S.fds.splice(i,1);
+  log(`정기예금 중도해지 → ${won(back)} 환급`, 'warn'); render(); save();
+}
+function borrow(){
+  if (S.gameOver) return toast('파산 상태입니다.');
+  const n = amt('loanAmt'); if(!n) return toast('금액을 입력하세요');
+  if (S.loan + n > loanLimit()) return toast(`한도 초과! 추가 가능: ${won(Math.max(0,loanLimit()-S.loan))}`);
+  S.loan += n; S.checking += n; log(`대출 실행 ${won(n)} (연 ${rates().loan.toFixed(2)}%)`, 'bad'); render(); save();
+}
+function repay(){
+  let n = amt('loanAmt'); if(!n) return toast('금액을 입력하세요');
+  if (!S.loan) return toast('갚을 대출이 없습니다');
+  n = Math.min(n, S.loan);
+  if (n > S.checking) return toast('통장 잔액이 부족합니다');
+  S.checking -= n; S.loan -= n;
+  if (S.loan < 1) { S.loan = 0; S.credit = Math.min(950, S.credit + 10); log('대출 완납! 신용점수 +10', 'good'); }
+  log(`대출 상환 ${won(n)}`, 'good'); render(); save();
+}
+function buyStock(){
+  const s = S.stocks.find(x=>x.id===$('stockSel').value), q = amt('stockQty');
+  if(!q) return toast('수량을 입력하세요');
+  const cost = s.price*q, fee = Math.round(cost*0.003);
+  if (cost + fee > S.checking) return toast('통장 잔액이 부족합니다');
+  S.checking -= cost + fee; s.qty += q; s.cost += cost;
+  log(`${nameOf(s.id)} ${q}주 매수 (${won(cost)})`); render(); save();
+}
+function sellStock(){
+  const s = S.stocks.find(x=>x.id===$('stockSel').value), q = amt('stockQty');
+  if(!q) return toast('수량을 입력하세요');
+  if (q > s.qty) return toast('보유 수량이 부족합니다');
+  const value = s.price*q, fee = Math.round(value*0.003), avg = s.cost/s.qty;
+  const profit = value - avg*q - fee;
+  S.checking += value - fee; s.cost -= avg*q; s.qty -= q;
+  log(`${nameOf(s.id)} ${q}주 매도 (손익 ${profit>=0?'+':''}${won(profit)})`, profit>=0?'good':'bad'); render(); save();
+}
+
+// ===================== 하루 진행 =====================
+function nextDay(n){
+  if (S.gameOver) return toast('파산 상태입니다. 새 게임을 시작하세요.');
+  for (let i=0;i<n;i++){ advance(); if (S.gameOver) break; }
+  render(); save();
+}
+function advance(){
+  const r = rates();
+  S.day++; S.worked = false;
+  let newsToday = '';
+
+  const iChk = S.checking * r.chk/100/365;
+  const iSav = S.savings * r.sav/100/365;
+  S.checking += iChk; S.savings += iSav; S.interestEarned += iChk + iSav;
+
+  S.fds = S.fds.filter(f=>{
+    if (S.day >= f.end){
+      const interest = f.amt * f.rate/100 * (f.end-f.start)/365;
+      S.checking += f.amt + interest; S.interestEarned += interest;
+      log(`정기예금 만기! ${won(f.amt)} + 이자 ${won(interest)}`, 'good');
+      return false;
+    }
+    return true;
+  });
+
+  if (!pay(S.living)){
+    S.credit = Math.max(300, S.credit - 15);
+    log(`${T_().livingLabel.replace('하루 ','')} ${won(S.living)}를 낼 돈이 없습니다! 신용점수 -15`, 'bad');
+  }
+
+  if (S.loan > 0){
+    const li = S.loan * r.loan/100/365;
+    if (pay(li)) { S.interestPaid += li; S.overdue = 0; }
+    else {
+      S.loan += li; S.interestPaid += li; S.overdue++;
+      S.credit = Math.max(300, S.credit - 20);
+      log(`대출 이자 연체 (${S.overdue}일째) — 이자가 원금에 붙고 신용점수 -20`, 'bad');
+    }
+  } else if (S.day % 7 === 0) {
+    S.credit = Math.min(950, S.credit + 2);
+  }
+
+  if (S.day % 7 === 0 && S.salary > 0){ S.checking += S.salary; log(`주급 입금 +${won(S.salary)}`, 'good'); }
+
+  S.stocks.forEach(s=>{
+    const d = STOCK_DEFS.find(x=>x.id===s.id);
+    s.prev = s.price;
+    const shock = (Math.random()+Math.random()+Math.random()-1.5)/1.5 * 2;
+    s.price = Math.max(100, Math.round(s.price * (1 + d.drift + d.vol*shock)));
+  });
+
+  if (Math.random() < 0.12){
+    const e = NEWS[Math.floor(Math.random()*NEWS.length)];
+    if (e.rate) S.baseRate = Math.min(8, Math.max(0.5, +(S.baseRate + e.rate).toFixed(2)));
+    if (e.market) S.stocks.forEach(s=> s.price = Math.round(s.price*(1+e.market)));
+    if (e.stock) for (const k in e.stock){ const s=S.stocks.find(x=>x.id===k); s.price=Math.round(s.price*(1+e.stock[k])); }
+    if (e.living) S.living = Math.round(S.living*e.living);
+    if (e.salary && S.salary > 0) S.salary = Math.round(S.salary*e.salary);
+    newsToday = e.t; log('📰 ' + e.t, 'warn');
+  }
+  S.news = newsToday;
+
+  S.history.push(Math.round(netWorth()));
+  if (S.history.length > 365) S.history.shift();
+  if (!S.won && netWorth() >= GOAL){ S.won = true; log(`🎉 ${S.day}일 만에 순자산 1,000만원 달성!`, 'good'); setTimeout(()=>alert(`🎉 축하합니다! ${S.day}일 만에 목표 달성!\n계속 플레이할 수 있습니다.`),50); }
+  if (S.credit <= 300 && S.loan > loanLimit() + 100000 && S.checking + S.cash < S.living){
+    S.gameOver = true; log('💥 파산했습니다. 새 게임을 시작하세요.', 'bad');
+    setTimeout(()=>alert('💥 파산! 신용점수가 바닥나고 빚을 감당할 수 없습니다.'),50);
+  }
+}
+
+// ===================== 화면 =====================
+function render(){
+  if (!S) return;
+  const r = rates();
+  $('day').textContent = S.day;
+  $('baseRate').textContent = S.baseRate.toFixed(2);
+  const c = $('credit'); c.textContent = S.credit;
+  c.style.color = S.credit>=750?'#7dff9b':S.credit>=550?'#ffd66b':'#ff8080';
+  $('netWorth').textContent = Math.round(netWorth()).toLocaleString('ko-KR');
+
+  $('cash').textContent = won(S.cash);
+  $('checking').textContent = won(S.checking);
+  $('acctNo').textContent = ME?.accountNo || '-';
+  $('acctName').textContent = ME?.name || '';
+  $('myPurchases').innerHTML = S.purchases.length ? S.purchases.slice(0,30).map(p=>
+    `<div style="padding:3px 0;border-bottom:1px solid var(--line)"><span class="muted">[${p.d}일]</span> ${esc(p.biz)} 「${esc(p.name)}」 ${p.qty}개 · <b>${won(p.amount)}</b></div>`).join('')
+    : '<span class="muted">구매한 상품이 없습니다.</span>';
+  $('myShopCard').classList.toggle('hidden', S.type !== 'business');
+  $('salesTotal').textContent = won(S.salesTotal||0);
+  $('taxPaidV').textContent = won(S.taxPaid||0);
+  $('savings').textContent = won(S.savings);
+  $('loan').textContent = won(S.loan);
+  $('salary').textContent = S.salary > 0 ? won(S.salary) : '없음';
+  $('living').textContent = won(S.living);
+  $('workState').textContent = S.worked ? '오늘 완료 ✅' : '';
+  $('workBtn').disabled = S.worked;
+  $('chkRate').textContent = r.chk.toFixed(1);
+  $('savRate').textContent = r.sav.toFixed(2);
+  $('loanRate').textContent = r.loan.toFixed(2);
+  $('loanLimit').textContent = loanLimit().toLocaleString('ko-KR');
+
+  const t = Number($('fdTerm').value);
+  $('fdPreview').textContent = `현재 ${t}일 상품 금리: 연 ${r.fd(t).toFixed(2)}%  (14일 ${r.fd(14).toFixed(2)}% / 30일 ${r.fd(30).toFixed(2)}% / 60일 ${r.fd(60).toFixed(2)}%)`;
+  $('fdTable').querySelector('tbody').innerHTML = S.fds.length ? S.fds.map((f,i)=>
+    `<tr><td>${won(f.amt)}</td><td>${f.rate.toFixed(2)}%</td><td>${f.end}일차 (D-${f.end-S.day})</td><td><button class="sec" onclick="cancelFD(${i})">해지</button></td></tr>`).join('')
+    : `<tr><td colspan="4" class="muted">가입한 정기예금이 없습니다.</td></tr>`;
+
+  $('stockTable').querySelector('tbody').innerHTML = S.stocks.map(s=>{
+    const ch = (s.price - s.prev)/s.prev*100;
+    return `<tr><td>${nameOf(s.id)}</td><td>${s.price.toLocaleString()}</td>
+      <td class="${ch>0?'good':ch<0?'bad':''}">${ch>0?'▲':ch<0?'▼':''}${Math.abs(ch).toFixed(2)}%</td>
+      <td>${s.qty}</td><td>${won(s.price*s.qty)}</td></tr>`;
+  }).join('');
+
+  $('sCash').textContent = won(S.cash);
+  $('sChk').textContent = won(S.checking);
+  $('sSav').textContent = won(S.savings);
+  $('sFd').textContent = won(fdValue());
+  $('sStock').textContent = won(stockValue());
+  $('sLoan').textContent = '-' + won(S.loan);
+  $('sInt').textContent = won(S.interestEarned);
+  $('sIntCost').textContent = won(S.interestPaid);
+
+  $('log').innerHTML = S.log.map(l=>`<div class="${l.c||''}"><span class="d">[${l.d}일]</span>${esc(l.m)}</div>`).join('');
+  const nw = $('news'); nw.style.display = S.news ? 'block' : 'none'; nw.textContent = '📰 오늘의 경제 뉴스: ' + S.news;
+  drawChart();
+}
+
+function drawChart(){
+  if (!S || $('gameView').classList.contains('hidden')) return;
+  const cv = $('chart'), ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1;
+  const W = cv.width = cv.clientWidth * dpr, H = cv.height = 180 * dpr;
+  ctx.clearRect(0,0,W,H);
+  const data = S.history.length ? S.history : [netWorth()];
+  const pad = 50*dpr;
+  const min = Math.min(...data, 0), max = Math.max(...data, GOAL*0.1);
+  const y = v => H - 20*dpr - (v-min)/(max-min||1)*(H-40*dpr);
+  const x = i => pad + i/(Math.max(1,data.length-1))*(W-pad-10*dpr);
+  ctx.font = `${11*dpr}px sans-serif`; ctx.fillStyle = '#6b7385'; ctx.strokeStyle = '#e3e6ec';
+  for (let k=0;k<=4;k++){ const v=min+(max-min)*k/4, yy=y(v);
+    ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(W,yy); ctx.stroke();
+    ctx.fillText((v/10000).toFixed(0)+'만', 4, yy+4); }
+  if (min < 0){ ctx.strokeStyle='#c93434'; ctx.beginPath(); ctx.moveTo(pad,y(0)); ctx.lineTo(W,y(0)); ctx.stroke(); }
+  ctx.strokeStyle = '#2457d6'; ctx.lineWidth = 2*dpr; ctx.beginPath();
+  data.forEach((v,i)=> i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v))); ctx.stroke();
+}
+
+function resetGame(){
+  if (!confirm('진행 상황이 모두 사라집니다. 새 게임을 시작할까요?')) return;
+  S = newState(ME.type); render(); flushSave();
+}
+
+// ===================== 관리자 =====================
+// 관리자가 회원 게임을 직접 덮어쓰면 접속 중인 회원의 저장과 충돌하므로,
+// users/{id}/inbox 에 "명령"을 넣고 게임 쪽이 읽어서 적용한 뒤 지운다.
+const EDIT_FIELDS = {cash:'현금', checking:'입출금 통장', savings:'적금', loan:'대출', credit:'신용점수', salary:'주급', living:'생활비/운영비', baseRate:'기준금리(%)'};
+let adminSettings = {}, adminTreasury = {}, adminProducts = {};
+
+async function enterAdmin(){
+  stopSync(); ME = null; S = null;
+  $('authView').classList.add('hidden'); $('gameView').classList.add('hidden'); $('adminView').classList.remove('hidden');
+  $('adminName').textContent = ADMIN_ID;
+  $('bulkEvent').innerHTML = NEWS.map((n,i)=>`<option value="${i}">${esc(n.t)}</option>`).join('');
+  await loadAdmin();
+}
+async function loadAdmin(){
+  $('aBody').innerHTML = '<tr><td colspan="13" class="muted">불러오는 중…</td></tr>';
+  try {
+    [adminUsers, adminSettings, adminTreasury, adminProducts] = await Promise.all([db('GET', 'users'), db('GET', 'settings'), db('GET', 'treasury'), db('GET', 'products')]);
+    adminUsers = adminUsers || {}; adminSettings = adminSettings || {}; adminTreasury = adminTreasury || {}; adminProducts = adminProducts || {};
+    renderAdmin(); renderTaxAdmin();
+    $('adminUpdated').textContent = '· ' + new Date().toLocaleTimeString('ko-KR') + ' 기준';
+  } catch(e){ $('aBody').innerHTML = `<tr><td colspan="13" class="bad">${esc(e.message)}</td></tr>`; }
+}
+async function adminLog(m){ try { await db('POST', 'settings/adminLog', {t:Date.now(), m}); } catch(e){} }
+async function sendOp(key, op){ await db('POST', `users/${key}/inbox`, op); }
+
+function userNet(g){
+  if (!g) return 0;
+  const stocks = Array.isArray(g.stocks) ? g.stocks.reduce((a,s)=>a+s.price*s.qty,0) : 0;
+  const fds = Object.values(g.fds||{}).reduce((a,f)=>a+f.amt,0);
+  return (g.cash||0)+(g.checking||0)+(g.savings||0)+fds+stocks-(g.loan||0);
+}
+const ago = t => {
+  if (!t) return '-';
+  const s = (Date.now()-t)/1000;
+  return s<60?'방금':s<3600?Math.floor(s/60)+'분 전':s<86400?Math.floor(s/3600)+'시간 전':Math.floor(s/86400)+'일 전';
+};
+const lastSeen = u => Math.max(u.game?.updated||0, u.profile?.lastLogin||0);
+
+function renderAdmin(){
+  const all = Object.entries(adminUsers).filter(([,u])=>u && u.profile);
+  const f = $('aFilter').value, q = $('aSearch').value.trim().toLowerCase(), sort = $('aSort').value;
+  const list = all.filter(([,u])=>{
+    const p = u.profile;
+    if (f==='banned' ? !p.banned : f!=='all' && p.type!==f) return false;
+    return !q || [p.id,p.name,p.bizName].some(v=>String(v||'').toLowerCase().includes(q));
+  }).sort((a,b)=>{
+    const A=a[1], B=b[1];
+    if (sort==='recent') return lastSeen(B)-lastSeen(A);
+    if (sort==='created') return String(B.profile.created).localeCompare(String(A.profile.created));
+    if (sort==='loan') return (B.game?.loan||0)-(A.game?.loan||0);
+    if (sort==='id') return a[0].localeCompare(b[0]);
+    return userNet(B.game)-userNet(A.game);
+  });
+  const nets = all.map(([,u])=>userNet(u.game));
+  const sum = nets.reduce((a,b)=>a+b,0);
+  $('aTotal').textContent = all.length;
+  $('aPersonal').textContent = all.filter(([,u])=>u.profile.type!=='business').length;
+  $('aBiz').textContent = all.filter(([,u])=>u.profile.type==='business').length;
+  $('aBanned').textContent = all.filter(([,u])=>u.profile.banned).length;
+  $('aActive').textContent = all.filter(([,u])=>Date.now()-lastSeen(u) < 86400000).length;
+  $('aSum').textContent = won(sum);
+  $('aAvg').textContent = won(all.length ? sum/all.length : 0);
+  $('aLoan').textContent = won(all.reduce((a,[,u])=>a+(u.game?.loan||0),0));
+  $('aWon').textContent = all.filter(([,u])=>u.game?.won).length;
+  $('aOver').textContent = all.filter(([,u])=>u.game?.gameOver).length;
+
+  $('aBody').innerHTML = list.length ? list.map(([key,u],i)=>{
+    const p = u.profile, g = u.game || {}, biz = p.type==='business';
+    const pending = Object.keys(u.inbox||{}).length;
+    const st = p.banned ? '<span class="badge admin">정지</span>' : g.gameOver ? '<span class="bad">파산</span>' : g.won ? '<span class="good">🎯 달성</span>' : '정상';
+    return `<tr>
+      <td>${i+1}</td><td><b>${esc(p.id)}</b></td><td>${esc(p.name)}</td>
+      <td><span class="badge ${biz?'biz':''}">${biz?'사업자':'일반'}</span></td>
+      <td>${biz ? esc(p.bizName)+' <span class="muted">'+esc(p.bizNo)+'</span>' : '<span class="muted">-</span>'}</td>
+      <td>${st}</td><td>${ago(lastSeen(u))}</td>
+      <td>${g.day||1}일</td><td>${g.credit||700}</td>
+      <td class="${userNet(g)>=0?'':'bad'}">${won(userNet(g))}</td>
+      <td class="bad">${won(g.loan||0)}</td>
+      <td>${pending ? `<span class="warn">${pending}개</span>` : '-'}</td>
+      <td><button onclick="openUser('${key}')">상세 / 관리</button></td></tr>`;
+  }).join('') : '<tr><td colspan="13" class="muted">조건에 맞는 회원이 없습니다.</td></tr>';
+
+  const n = adminSettings.notice;
+  $('noticeCur').textContent = n?.text ? `현재 공지 (${new Date(n.time).toLocaleString('ko-KR')}): ${n.text}` : '현재 게시된 공지가 없습니다.';
+  const logs = Object.values(adminSettings.adminLog||{}).sort((a,b)=>b.t-a.t).slice(0,50);
+  $('adminLog').innerHTML = logs.length ? logs.map(l=>`<div style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="muted">${new Date(l.t).toLocaleString('ko-KR')}</span><br>${esc(l.m)}</div>`).join('')
+    : '<span class="muted">기록이 없습니다.</span>';
+}
+
+// ---------- 회원 상세 ----------
+function openUser(key){
+  const u = adminUsers[key]; if(!u) return;
+  const p = u.profile, g = normalize(u.game, p.type), biz = p.type==='business';
+  const fd = g.fds.reduce((a,f)=>a+f.amt,0), st = g.stocks.reduce((a,s)=>a+s.price*s.qty,0);
+  const pending = Object.values(u.inbox||{});
+  $('modalBody').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">${esc(p.name)} <span class="muted">@${esc(p.id)}</span>
+        <span class="badge ${biz?'biz':''}">${biz?'사업자 회원':'일반 회원'}</span>
+        ${p.banned?'<span class="badge admin">정지됨</span>':''}</h2>
+      <button class="sec" onclick="closeModal()">✕</button>
+    </div>
+    ${biz?`<p class="muted">🏢 ${esc(p.bizName)} · ${esc(p.bizNo)}</p>`:''}
+    <p class="muted">💳 계좌번호 <b>${esc(p.accountNo||'(다음 로그인 때 발급)')}</b><br>가입 ${esc(p.created)} · 마지막 로그인 ${ago(p.lastLogin)} · 최근 활동 ${ago(lastSeen(u))}
+      ${p.banned&&p.banReason?`<br><span class="bad">정지 사유: ${esc(p.banReason)}</span>`:''}</p>
+    <div class="grid2">
+      <div>
+        <h3>💰 자산</h3>
+        <div class="stat"><span>진행일</span><span>${g.day}일차</span></div>
+        <div class="stat"><span>신용점수</span><span>${g.credit}</span></div>
+        <div class="stat"><span>기준금리</span><span>${g.baseRate.toFixed(2)}%</span></div>
+        <div class="stat"><span>현금</span><span>${won(g.cash)}</span></div>
+        <div class="stat"><span>입출금 통장</span><span>${won(g.checking)}</span></div>
+        <div class="stat"><span>적금</span><span>${won(g.savings)}</span></div>
+        <div class="stat"><span>정기예금 (${g.fds.length}건)</span><span>${won(fd)}</span></div>
+        <div class="stat"><span>주식</span><span>${won(st)}</span></div>
+        <div class="stat"><span>대출</span><span class="bad">${won(g.loan)}</span></div>
+        <div class="stat"><span>순자산</span><span>${won(userNet(u.game))}</span></div>
+        <div class="stat"><span>주급 / 하루 지출</span><span>${won(g.salary)} / ${won(g.living)}</span></div>
+        <div class="stat"><span>누적 매출 / 구매 건수</span><span>${won(g.salesTotal||0)} / ${g.purchases.length}건</span></div>
+        <div class="stat"><span>낸 세금</span><span class="bad">${won(g.taxPaid||0)}</span></div>
+        ${pending.length?`<p class="warn">⏳ 아직 적용 안 된 명령 ${pending.length}개 (회원이 접속하면 적용)</p>`:''}
+      </div>
+      <div>
+        <h3>🛠 관리</h3>
+        <div class="row"><input type="number" id="mMoney" placeholder="금액" step="10000">
+          <button class="green" onclick="mMoney('${key}',1)">지급</button><button class="red" onclick="mMoney('${key}',-1)">회수</button></div>
+        <div class="row"><select id="mField">${Object.entries(EDIT_FIELDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+          <input type="number" id="mValue" placeholder="새 값"><button onclick="mSet('${key}')">값 변경</button></div>
+        <div class="row"><input id="mMsg" placeholder="개인 메시지"><button onclick="mMsg('${key}')">보내기</button></div>
+        <div class="row"><input id="mPw" type="text" placeholder="새 비밀번호 (6자 이상)"><button onclick="mPw('${key}')">비밀번호 재설정</button></div>
+        <div class="row">
+          <button class="sec" onclick="mType('${key}')">${biz?'일반 회원으로 전환':'사업자 회원으로 전환'}</button>
+          <button class="sec" onclick="mClearLoan('${key}')">대출 탕감</button>
+        </div>
+        <div class="row">
+          ${p.banned?`<button class="green" onclick="mBan('${key}',false)">정지 해제</button>`:`<button class="red" onclick="mBan('${key}',true)">계정 정지</button>`}
+          <button class="sec" onclick="mReset('${key}')">게임 초기화</button>
+          <button class="red" onclick="mDelete('${key}')">회원 삭제</button>
+        </div>
+      </div>
+    </div>
+    <h3>📜 최근 거래 기록</h3>
+    <div style="max-height:200px;overflow:auto;font-size:13px">${g.log.slice(0,40).map(l=>`<div class="${l.c||''}" style="padding:3px 0;border-bottom:1px solid var(--line)"><span class="muted">[${l.d}일]</span> ${esc(l.m)}</div>`).join('') || '<span class="muted">없음</span>'}</div>`;
+  $('modal').classList.remove('hidden');
+}
+function closeModal(){ $('modal').classList.add('hidden'); }
+async function afterAdmin(key, msg){
+  await adminLog(msg); toast('✅ ' + msg); await loadAdmin();
+  if (key && adminUsers[key] && !$('modal').classList.contains('hidden')) openUser(key);
+  else if (!adminUsers[key]) closeModal();
+}
+const idOf = key => adminUsers[key]?.profile?.id || key;
+
+async function mMoney(key, sign){
+  const n = Math.floor(Number($('mMoney').value)); if (!n || n<=0) return toast('금액을 입력하세요');
+  try { await sendOp(key, {t:'money', n:n*sign}); await afterAdmin(key, `${idOf(key)}에게 ${sign>0?'지급':'회수'} ${won(n)}`); } catch(e){ toast(e.message); }
+}
+async function mSet(key){
+  const f = $('mField').value, v = Number($('mValue').value);
+  if ($('mValue').value === '' || isNaN(v)) return toast('값을 입력하세요');
+  try { await sendOp(key, {t:'set', f, v}); await afterAdmin(key, `${idOf(key)}의 ${EDIT_FIELDS[f]}을(를) ${v.toLocaleString()}(으)로 변경`); } catch(e){ toast(e.message); }
+}
+async function mMsg(key){
+  const m = $('mMsg').value.trim(); if(!m) return toast('메시지를 입력하세요');
+  try { await sendOp(key, {t:'msg', m}); await afterAdmin(key, `${idOf(key)}에게 메시지: ${m}`); } catch(e){ toast(e.message); }
+}
+async function mPw(key){
+  const pw = $('mPw').value; if (pw.length < 6) return toast('비밀번호는 6자 이상');
+  if (!confirm(`${idOf(key)}의 비밀번호를 재설정할까요? 접속 중이면 로그아웃됩니다.`)) return;
+  try { await db('PUT', `users/${key}/profile/pwHash`, await sha256(key+':'+pw)); await afterAdmin(key, `${idOf(key)} 비밀번호 재설정`); } catch(e){ toast(e.message); }
+}
+async function mType(key){
+  const p = adminUsers[key].profile, to = p.type==='business'?'personal':'business';
+  if (to==='business' && !p.bizName){
+    const bn = prompt('상호명'); if(!bn) return;
+    const no = prompt('사업자등록번호 (000-00-00000, 게임용 가상 번호)'); if(!/^\d{3}-\d{2}-\d{5}$/.test(no||'')) return toast('형식이 올바르지 않습니다');
+    await db('PUT', `users/${key}/profile/bizName`, bn); await db('PUT', `users/${key}/profile/bizNo`, no);
+  }
+  if (!confirm(`${p.id}를 ${TYPES[to].label}(으)로 전환할까요?`)) return;
+  try { await db('PUT', `users/${key}/profile/type`, to); await afterAdmin(key, `${p.id} → ${TYPES[to].label} 전환`); } catch(e){ toast(e.message); }
+}
+async function mClearLoan(key){
+  if (!confirm(`${idOf(key)}의 대출을 전액 탕감할까요?`)) return;
+  try { await sendOp(key, {t:'set', f:'loan', v:0}); await afterAdmin(key, `${idOf(key)} 대출 탕감`); } catch(e){ toast(e.message); }
+}
+async function mBan(key, on){
+  let reason = '';
+  if (on){ reason = prompt(`${idOf(key)} 계정을 정지합니다. 사유를 입력하세요`, '운영 정책 위반'); if (reason===null) return; }
+  try {
+    await db('PUT', `users/${key}/profile/banned`, on ? true : null);
+    await db('PUT', `users/${key}/profile/banReason`, on ? reason : null);
+    await afterAdmin(key, `${idOf(key)} 계정 ${on?'정지 ('+reason+')':'정지 해제'}`);
+  } catch(e){ toast(e.message); }
+}
+async function mReset(key){
+  if (!confirm(`${idOf(key)}의 게임 진행을 처음(0원)으로 초기화할까요?`)) return;
+  try { await sendOp(key, {t:'reset'}); await afterAdmin(key, `${idOf(key)} 게임 초기화`); } catch(e){ toast(e.message); }
+}
+async function mDelete(key){
+  const id = idOf(key);
+  if (prompt(`${id} 회원을 완전히 삭제합니다. 되돌릴 수 없습니다.\n확인하려면 아이디 "${id}"를 입력하세요.`) !== id) return toast('삭제를 취소했습니다');
+  try {
+    await db('DELETE', `users/${key}`);
+    const theirs = Object.entries(adminProducts||{}).filter(([,p])=>p?.seller===key).map(([pid])=>pid);
+    await Promise.all(theirs.map(pid=>db('DELETE', `products/${pid}`)));
+    closeModal(); await afterAdmin(null, `${id} 회원 삭제` + (theirs.length ? ` (상품 ${theirs.length}개 함께 삭제)` : ''));
+  } catch(e){ toast(e.message); }
+}
+
+// ---------- 일괄 ----------
+const TARGET_LABEL = {all:'전체 회원', personal:'일반 회원', business:'사업자 회원'};
+function bulkTargets(t = $('bulkTarget').value){
+  return Object.entries(adminUsers).filter(([,u])=>u?.profile && !u.profile.banned && (t==='all' || u.profile.type===t)).map(([k])=>k);
+}
+async function bulk(op, desc, t = $('bulkTarget').value){
+  const keys = bulkTargets(t), label = TARGET_LABEL[t]; if (!keys.length) return toast('대상 회원이 없습니다');
+  if (!confirm(`${label} ${keys.length}명에게 적용: ${desc}\n진행할까요?`)) return;
+  try { await Promise.all(keys.map(k=>sendOp(k, op))); await afterAdmin(null, `[일괄 ${label} ${keys.length}명] ${desc}`); } catch(e){ toast(e.message); }
+}
+
+// ---------- 세금 · 국고 ----------
+async function setSalesTax(){
+  const v = Number($('salesTaxRate').value);
+  if ($('salesTaxRate').value === '' || isNaN(v) || v < 0 || v > 50) return toast('판매세율은 0 ~ 50% 사이로 입력하세요');
+  try { await db('PUT', 'settings/tax/sales', v); $('salesTaxRate').value=''; await afterAdmin(null, `판매세율 ${v}%로 변경`); } catch(e){ toast(e.message); }
+}
+function collectTax(){
+  const name = $('taxName').value.trim() || '세금', mode = $('taxMode').value, v = Number($('taxValue').value);
+  if (!v || v <= 0) return toast('세율 또는 금액을 입력하세요');
+  if (mode==='pct' && v > 100) return toast('세율은 100% 이하로 입력하세요');
+  const desc = `${name} 징수: ${mode==='pct' ? `재산(현금+계좌+적금)의 ${v}%` : `1인당 ${won(v)}`}`;
+  return bulk({t:'tax', name, mode, v}, desc, $('taxTarget').value);
+}
+async function adminDelProduct(pid){
+  const p = adminProducts[pid]; if (!p || !confirm(`${p.bizName}의 「${p.name}」 상품을 삭제할까요?`)) return;
+  try { await db('DELETE', `products/${pid}`); await afterAdmin(null, `상품 삭제: ${p.bizName} 「${p.name}」`); } catch(e){ toast(e.message); }
+}
+function renderTaxAdmin(){
+  const entries = Object.values(adminTreasury||{}).filter(Boolean).sort((a,b)=>b.t-a.t);
+  const total = entries.reduce((a,e)=>a+(e.amt||0),0);
+  $('treasuryTotal').textContent = won(total);
+  const byKind = {};
+  entries.forEach(e=> byKind[e.kind] = (byKind[e.kind]||0) + e.amt);
+  $('treasuryKinds').innerHTML = Object.entries(byKind).map(([k,v])=>`<div class="stat"><span>${esc(k)}</span><span>${won(v)}</span></div>`).join('');
+  $('curSalesTax').textContent = adminSettings.tax?.sales ?? 10;
+  $('treasuryLog').innerHTML = entries.length ? entries.slice(0,60).map(e=>
+    `<div style="padding:3px 0;border-bottom:1px solid var(--line)"><span class="muted">${new Date(e.t).toLocaleString('ko-KR')}</span> · ${esc(e.kind)} · <b>${esc(e.from)}</b> ${won(e.amt)}${e.memo?` <span class="muted">(${esc(e.memo)})</span>`:''}</div>`).join('')
+    : '<span class="muted">아직 걷은 세금이 없습니다.</span>';
+  const prods = Object.entries(adminProducts||{}).filter(([,p])=>p?.name).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+  $('aProdBody').innerHTML = prods.length ? prods.map(([pid,p])=>
+    `<tr><td>${esc(p.name)}</td><td>${esc(p.bizName)} <span class="muted">@${esc(p.sellerId||p.seller)}</span></td><td>${won(p.price)}</td><td>${p.stock}개</td><td>${p.sold||0}개</td>
+     <td><button class="red" onclick="adminDelProduct('${pid}')">삭제</button></td></tr>`).join('')
+    : '<tr><td colspan="6" class="muted">등록된 상품이 없습니다.</td></tr>';
+}
+function bulkRate(){
+  const v = Number($('bulkRate').value); if (!v || v<0.5 || v>8) return toast('0.5 ~ 8% 사이로 입력하세요');
+  return bulk({t:'set', f:'baseRate', v}, `기준금리 ${v.toFixed(2)}%로 설정`);
+}
+function bulkEvent(){ const i = Number($('bulkEvent').value); return bulk({t:'event', i}, `이벤트: ${NEWS[i].t}`); }
+function bulkMoney(){
+  const n = Math.floor(Number($('bulkMoney').value)); if (!n) return toast('금액을 입력하세요');
+  return bulk({t:'money', n}, `${n>0?'지급':'회수'} ${won(Math.abs(n))}`);
+}
+function bulkMsg(){ const m = $('bulkMsg').value.trim(); if(!m) return toast('메시지를 입력하세요'); return bulk({t:'msg', m}, `메시지: ${m}`); }
+
+// ---------- 공지 ----------
+async function postNotice(){
+  const text = $('noticeText').value.trim(); if (!text) return toast('공지 내용을 입력하세요');
+  try { await db('PUT', 'settings/notice', {text, time:Date.now()}); $('noticeText').value=''; await afterAdmin(null, `공지 게시: ${text}`); } catch(e){ toast(e.message); }
+}
+async function clearNotice(){
+  try { await db('DELETE', 'settings/notice'); await afterAdmin(null, '공지 내림'); } catch(e){ toast(e.message); }
+}
+
+// ---------- CSV ----------
+function exportCSV(){
+  const head = ['아이디','이름','유형','계좌번호','상호','사업자번호','가입일','상태','진행일','신용점수','현금','통장','적금','대출','순자산','누적매출','낸세금'];
+  const rows = Object.values(adminUsers).filter(u=>u?.profile).map(u=>{
+    const p=u.profile, g=u.game||{};
+    return [p.id,p.name,p.type==='business'?'사업자':'일반',p.accountNo||'',p.bizName||'',p.bizNo||'',p.created,p.banned?'정지':'정상',
+            g.day||1,g.credit||700,Math.round(g.cash||0),Math.round(g.checking||0),Math.round(g.savings||0),Math.round(g.loan||0),Math.round(userNet(g)),
+            Math.round(g.salesTotal||0),Math.round(g.taxPaid||0)];
+  });
+  const csv = '﻿' + [head, ...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = `회원목록_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+
+// ===================== 계좌 · 상점 · 세금 =====================
+// 회원끼리 직접 송금하는 기능은 없다. 돈이 다른 회원에게 가는 길은
+// "사업자 상품 결제" 하나뿐이고, 판매 대금은 판매자의 inbox 명령으로 전달된다.
+let PRODUCTS = {}, TAX = {sales:10}, lastShopJson = '';
+function genAccountNo(type){
+  const r = n => Array.from({length:n}, ()=>Math.floor(Math.random()*10)).join('');
+  return `${type==='business'?'140':'110'}-${r(3)}-${r(6)}`;
+}
+async function loadShop(force){
+  if (force) lastShopJson = '';
+  try {
+    const [pr, tx] = await Promise.all([db('GET','products'), db('GET','settings/tax')]);
+    TAX = Object.assign({sales:10}, tx || {});
+    const j = JSON.stringify([pr, TAX]);
+    if (j === lastShopJson) return;          // 바뀐 게 없으면 다시 그리지 않음 (입력 중인 수량 유지)
+    lastShopJson = j; PRODUCTS = pr || {}; renderShop();
+  } catch(e){ if (force) toast(e.message); }
+}
+function renderShop(){
+  if (!S || !ME) return;
+  const me = ME.id.toLowerCase(), q = $('shopSearch').value.trim().toLowerCase();
+  const list = Object.entries(PRODUCTS).filter(([,p])=>p && p.name &&
+      (!q || [p.name,p.bizName,p.desc].some(v=>String(v||'').toLowerCase().includes(q))))
+    .sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+  $('shopTax').textContent = TAX.sales;
+  $('shopBody').innerHTML = list.length ? list.map(([pid,p])=>{
+    const mine = p.seller===me, out = p.stock<=0;
+    return `<tr><td><b>${esc(p.name)}</b>${p.desc?`<br><span class="muted">${esc(p.desc)}</span>`:''}</td>
+      <td>${esc(p.bizName)}<br><span class="muted">@${esc(p.sellerId||p.seller)}</span></td>
+      <td>${won(p.price)}</td><td>${out?'<span class="bad">품절</span>':p.stock+'개'}</td>
+      <td><input type="number" id="q_${pid}" value="1" min="1" style="width:70px;min-width:60px"></td>
+      <td>${mine?'<span class="muted">내 상품</span>':`<button ${out?'disabled':''} onclick="buyProduct('${pid}')">결제</button>`}</td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="muted">등록된 상품이 없습니다.</td></tr>';
+
+  const mine = Object.entries(PRODUCTS).filter(([,p])=>p && p.seller===me);
+  $('myProdBody').innerHTML = mine.length ? mine.map(([pid,p])=>
+    `<tr><td>${esc(p.name)}</td><td>${won(p.price)}</td><td>${p.stock}개</td><td>${p.sold||0}개</td>
+     <td style="white-space:nowrap"><button class="sec" onclick="editProduct('${pid}')">수정</button> <button class="red" onclick="delProduct('${pid}')">삭제</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="muted">등록한 상품이 없습니다.</td></tr>';
+}
+async function buyProduct(pid){
+  if (S.gameOver) return toast('파산 상태입니다.');
+  const qty = Math.floor(Number($('q_'+pid)?.value));
+  if (!qty || qty < 1) return toast('수량을 입력하세요');
+  try {
+    const p = await db('GET', `products/${pid}`);
+    if (!p){ toast('판매가 끝난 상품입니다'); return loadShop(true); }
+    if (p.seller === ME.id.toLowerCase()) return toast('내 상품은 살 수 없습니다');
+    if (p.stock < qty) return toast(`재고가 부족합니다 (남은 재고 ${p.stock}개)`);
+    const amount = p.price * qty;
+    if (amount > S.checking) return toast('개인계좌 잔액이 부족합니다. 결제는 개인계좌에서만 됩니다.');
+    if (!confirm(`${p.bizName} 「${p.name}」 ${qty}개\n결제 금액: ${won(amount)}\n\n결제할까요?`)) return;
+    const rate = Number(TAX.sales)||0, tax = Math.round(amount * rate / 100);
+    await db('PATCH', `products/${pid}`, {stock: p.stock - qty, sold: (p.sold||0) + qty});
+    S.checking -= amount;
+    S.purchases.unshift({d:S.day, t:Date.now(), name:p.name, biz:p.bizName, qty, amount});
+    if (S.purchases.length > 100) S.purchases.pop();
+    log(`🛒 ${p.bizName} 「${p.name}」 ${qty}개 결제 -${won(amount)}`, 'bad');
+    render(); await flushSave();
+    await sendOp(p.seller, {t:'sale', name:p.name, qty, amount, tax, buyer:ME.id, buyerName:ME.name});
+    if (tax > 0) await db('POST', 'treasury', {t:Date.now(), kind:'판매세', from:p.sellerId||p.seller, amt:tax, memo:`${p.name} ${qty}개`});
+    toast('✅ 결제 완료!'); loadShop(true);
+  } catch(e){ toast(e.message); }
+}
+function readProductForm(name, price, stock){
+  if (!name) return '상품명을 입력하세요';
+  if (!Number.isInteger(price) || price < 100 || price > 100_000_000) return '가격은 100원 ~ 1억원 사이로 입력하세요';
+  if (!Number.isInteger(stock) || stock < 0 || stock > 9999) return '재고는 0 ~ 9999개로 입력하세요';
+  return '';
+}
+async function addProduct(){
+  if (S.type !== 'business') return toast('사업자 회원만 상품을 등록할 수 있습니다');
+  const name = $('pName').value.trim(), price = Number($('pPrice').value), stock = Number($('pStock').value), desc = $('pDesc').value.trim();
+  const bad = readProductForm(name, price, stock); if (bad) return toast(bad);
+  try {
+    await db('POST', 'products', {seller:ME.id.toLowerCase(), sellerId:ME.id, bizName:ME.bizName||ME.name, name, price, stock, desc, sold:0, created:Date.now()});
+    ['pName','pPrice','pStock','pDesc'].forEach(id=>$(id).value='');
+    log(`🏪 상품 등록: 「${name}」 ${won(price)} · ${stock}개`); render(); save();
+    toast('상품을 등록했습니다'); loadShop(true);
+  } catch(e){ toast(e.message); }
+}
+async function editProduct(pid){
+  const p = PRODUCTS[pid]; if (!p) return;
+  const price = prompt(`「${p.name}」 새 가격 (원)`, p.price); if (price === null) return;
+  const stock = prompt(`「${p.name}」 새 재고 (개)`, p.stock); if (stock === null) return;
+  const bad = readProductForm(p.name, Number(price), Number(stock)); if (bad) return toast(bad);
+  try { await db('PATCH', `products/${pid}`, {price:Number(price), stock:Number(stock)}); toast('수정했습니다'); loadShop(true); }
+  catch(e){ toast(e.message); }
+}
+async function delProduct(pid){
+  const p = PRODUCTS[pid]; if (!p || !confirm(`「${p.name}」 상품을 내릴까요?`)) return;
+  try { await db('DELETE', `products/${pid}`); toast('상품을 내렸습니다'); loadShop(true); }
+  catch(e){ toast(e.message); }
+}
+
+// ===================== 게임 ↔ 서버 동기화 =====================
+let syncTimer = null;
+function startSync(){ stopSync(); syncServer(); syncTimer = setInterval(syncServer, 10000); }
+function stopSync(){ clearInterval(syncTimer); syncTimer = null; }
+function showNotice(n){
+  const html = n?.text ? '📢 <b>공지</b> ' + esc(n.text) : '';
+  ['notice','authNotice'].forEach(id=>{ const el=$(id); if(!el) return; el.innerHTML = html; el.classList.toggle('hidden', !html); });
+}
+async function syncServer(){
+  if (!ME || !S) return;
+  const key = ME.id.toLowerCase();
+  try {
+    const [prof, inbox, notice] = await Promise.all([db('GET',`users/${key}/profile`), db('GET',`users/${key}/inbox`), db('GET','settings/notice')]);
+    if (!ME) return;
+    showNotice(notice);
+    if (!prof){ alert('계정이 삭제되었습니다.'); return logout(true); }
+    if (prof.banned){ alert('관리자에 의해 계정이 정지되었습니다.' + (prof.banReason ? '\n사유: ' + prof.banReason : '')); return logout(true); }
+    if (prof.pwHash !== ME.pwHash){ alert('비밀번호가 변경되었습니다. 다시 로그인하세요.'); return logout(); }
+    if (prof.type !== ME.type){ ME = prof; S.type = prof.type; applyTypeUI(); log(`🛠 관리자가 회원 유형을 ${TYPES[prof.type].label}(으)로 변경했습니다`, 'warn'); render(); }
+    loadShop();
+    if (inbox){
+      const entries = Object.entries(inbox);
+      for (const [k] of entries) await db('DELETE', `users/${key}/inbox/${k}`);
+      const msgs = entries.map(([,op])=>applyOp(op)).filter(Boolean);
+      render(); await flushSave();
+      if (msgs.length) alert('🛠 관리자 알림\n\n' + msgs.join('\n'));
+    }
+  } catch(e){}
+}
+function applyOp(op){
+  let m = '';
+  switch(op.t){
+    case 'money': {
+      if (op.n >= 0){ S.checking += op.n; m = `관리자 지원금 +${won(op.n)}`; }
+      else { let r = -op.n; const a = Math.min(S.checking, r); S.checking -= a; r -= a; S.cash = Math.max(0, S.cash - r); m = `관리자 회수 -${won(-op.n)}`; }
+      break; }
+    case 'set':
+      if (!(op.f in EDIT_FIELDS)) return '';
+      S[op.f] = op.f==='credit' ? Math.max(300, Math.min(950, Math.round(op.v))) : op.f==='baseRate' ? Math.max(0.5, Math.min(8, op.v)) : Math.max(0, op.v);
+      if (op.f==='loan' && op.v===0){ S.overdue = 0; m = '관리자가 대출을 전액 탕감했습니다'; }
+      else m = `관리자가 ${EDIT_FIELDS[op.f]}을(를) ${op.f==='baseRate'?S[op.f].toFixed(2)+'%':S[op.f].toLocaleString()}(으)로 변경했습니다`;
+      if (S.gameOver && (S.loan===0 || op.f==='credit')) S.gameOver = false;
+      break;
+    case 'event': {
+      const e = NEWS[op.i]; if (!e) return '';
+      if (e.rate) S.baseRate = Math.min(8, Math.max(0.5, +(S.baseRate + e.rate).toFixed(2)));
+      if (e.market) S.stocks.forEach(s=> s.price = Math.round(s.price*(1+e.market)));
+      if (e.stock) for (const k in e.stock){ const s=S.stocks.find(x=>x.id===k); s.price=Math.round(s.price*(1+e.stock[k])); }
+      if (e.living) S.living = Math.round(S.living*e.living);
+      if (e.salary && S.salary > 0) S.salary = Math.round(S.salary*e.salary);
+      S.news = e.t; m = '📰 ' + e.t; break; }
+    case 'msg': m = '💬 ' + op.m; break;
+    case 'sale': {      // 내 상품이 팔림 → 판매세를 뺀 금액 입금 (알림창 대신 토스트)
+      const tax = op.tax || 0, net = op.amount - tax;
+      S.checking += net; S.salesTotal = (S.salesTotal||0) + op.amount; S.taxPaid = (S.taxPaid||0) + tax;
+      const sm = `💰 판매: 「${op.name}」 ${op.qty}개 → ${op.buyerName||op.buyer}님 · +${won(net)} (판매세 ${won(tax)})`;
+      log(sm, 'good'); toast(sm);
+      return ''; }
+    case 'tax': {       // 관리자 세금 징수
+      const base = S.cash + S.checking + S.savings;
+      const due = Math.max(0, Math.round(op.mode==='pct' ? base*op.v/100 : op.v));
+      const paid = Math.min(due, S.checking + S.cash);
+      pay(paid); S.taxPaid = (S.taxPaid||0) + paid;
+      if (paid > 0) db('POST', 'treasury', {t:Date.now(), kind:op.name||'세금', from:ME.id, amt:paid}).catch(()=>{});
+      if (paid < due){ S.credit = Math.max(300, S.credit - 10); m = `🏛 ${op.name} ${won(due)} 중 ${won(paid)} 납부 · 체납 ${won(due-paid)} (신용점수 -10)`; }
+      else m = `🏛 ${op.name} ${won(paid)} 납부`;
+      break; }
+    case 'reset': S = newState(ME.type); m = '관리자가 게임을 초기화했습니다'; break;
+    default: return '';
+  }
+  log('🛠 ' + m, 'warn');
+  return m;
+}
+function applyTypeUI(){
+  const T = TYPES[ME.type] || TYPES.personal;
+  $('userBadge').innerHTML = `<span class="badge ${ME.type==='business'?'biz':''}">${T.label}</span> ${esc(ME.name)}` + (ME.bizName && ME.type==='business' ? ` · ${esc(ME.bizName)}` : '');
+  $('workBtn').textContent = T.workName;
+  $('workDesc').textContent = T.workDesc;
+  $('livingLabel').textContent = T.livingLabel;
+  $('loanTitle').textContent = T.loanTitle;
+}
+
+// ===================== 시작 =====================
+async function init(){
+  $('stockSel').innerHTML = STOCK_DEFS.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+  $('fdTerm').addEventListener('change', render);
+  window.addEventListener('resize', drawChart);
+  window.addEventListener('beforeunload', ()=>{ if (saveTimer) flushSave(); });
+  window.addEventListener('keydown', e=>{ if (e.key==='Escape') closeModal(); });
+  db('GET', 'settings/notice').then(showNotice).catch(()=>{});
+  // 새로고침해도 로그인 유지 (탭을 닫으면 로그아웃)
+  let sess = null;
+  try { sess = JSON.parse(sessionStorage.getItem('bankSession')); } catch(e){}
+  if (sess?.admin && sess.h === ADMIN_HASH) return enterAdmin();
+  if (sess?.id){
+    try {
+      const user = await db('GET', `users/${sess.id}`);
+      if (user?.profile?.pwHash === sess.h && !user.profile.banned) return enterGame(user.profile, user.game);
+    } catch(e){ $('authErr').textContent = e.message; }
+  }
+}
+init();
+</script>
+</body>
+</html>
