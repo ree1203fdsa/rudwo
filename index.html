@@ -77,6 +77,9 @@
   .tabs button.on{color:var(--accent);border-color:var(--accent)}
   .authBox label{display:block;font-size:13px;font-weight:bold;margin:10px 0 4px}
   .authBox input{width:100%}
+  .pwWrap{position:relative}
+  .pwWrap input{padding-right:42px}
+  .pwWrap .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;color:var(--muted);padding:4px 8px;font-size:16px}
   .authBox .submit{width:100%;margin-top:16px;padding:11px;font-size:15px}
   .typeSel{display:flex;gap:8px}
   .typeSel label{flex:1;margin:0;border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;font-weight:normal;text-align:center}
@@ -102,9 +105,9 @@
 
     <form id="loginForm" onsubmit="event.preventDefault();doLogin()">
       <label>아이디</label>
-      <input id="liId" autocomplete="username" required>
+      <input id="liId" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
       <label>비밀번호</label>
-      <input id="liPw" type="password" autocomplete="current-password" required>
+      <div class="pwWrap"><input id="liPw" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="button" class="eye" onclick="togglePw('liPw', this)" aria-label="비밀번호 보기">👁</button></div>
       <button class="submit" type="submit">로그인</button>
     </form>
 
@@ -115,11 +118,11 @@
         <label><input type="radio" name="mtype" value="business" onchange="toggleBiz()"><b>🏢 사업자 회원</b><small>가게 영업 · 사업자 대출</small></label>
       </div>
       <label>아이디 <span class="muted">(영문·숫자·_ 4~20자)</span></label>
-      <input id="suId" autocomplete="username" required>
+      <input id="suId" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
       <label>비밀번호 <span class="muted">(6자 이상)</span></label>
-      <input id="suPw" type="password" autocomplete="new-password" required>
+      <div class="pwWrap"><input id="suPw" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="button" class="eye" onclick="togglePw('suPw', this)" aria-label="비밀번호 보기">👁</button></div>
       <label>비밀번호 확인</label>
-      <input id="suPw2" type="password" autocomplete="new-password" required>
+      <div class="pwWrap"><input id="suPw2" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="button" class="eye" onclick="togglePw('suPw2', this)" aria-label="비밀번호 보기">👁</button></div>
       <label>이름(닉네임)</label>
       <input id="suName" required maxlength="20">
       <div id="bizFields" class="hidden">
@@ -512,6 +515,8 @@ async function doSignup(){
   if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) return err.textContent = '아이디는 영문·숫자·_ 4~20자로 입력하세요.';
   if (id.toLowerCase() === ADMIN_ID.toLowerCase()) return err.textContent = '사용할 수 없는 아이디입니다.';
   if (pw.length < 6) return err.textContent = '비밀번호는 6자 이상이어야 합니다.';
+  if (HANGUL.test(pw)) return err.textContent = '비밀번호에 한글이 들어갔어요. 키보드를 영어로 바꿔 주세요.';
+  if (pw !== pw.trim()) return err.textContent = '비밀번호 앞뒤에 공백(띄어쓰기)이 있어요. 지우고 다시 입력하세요.';
   if (pw !== pw2) return err.textContent = '비밀번호가 일치하지 않습니다.';
   if (!name) return err.textContent = '이름을 입력하세요.';
   const profile = { id, name, type, created: new Date().toISOString().slice(0,10), accountNo: genAccountNo(type) };
@@ -532,18 +537,29 @@ async function doSignup(){
   } catch(e){ err.textContent = e.message; }
 }
 
+const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]/;
+function togglePw(id, btn){
+  const el = $(id), show = el.type === 'password';
+  el.type = show ? 'text' : 'password'; btn.textContent = show ? '🙈' : '👁';
+}
 async function doLogin(){
   const err = $('authErr'); err.textContent = '';
-  const id = $('liId').value.trim(), pw = $('liPw').value;
+  const id = $('liId').value.replace(/\s+/g, ''), pw = $('liPw').value;
   const key = id.toLowerCase();
+  if (HANGUL.test(id + pw)) return err.textContent = '한글로 입력됐어요. 키보드를 영어(한/영)로 바꾼 뒤 다시 입력하세요. 👁 를 누르면 입력한 비밀번호가 보여요.';
   try {
-    const hash = await sha256(key + ':' + pw);
+    // 휴대폰 키보드가 붙이는 앞뒤 공백 때문에 틀리지 않도록, 입력 그대로 → 공백 뺀 것 순서로 확인
+    const tries = [...new Set([pw, pw.trim()])];
+    const hashes = await Promise.all(tries.map(p => sha256(key + ':' + p)));
     if (key === ADMIN_ID.toLowerCase()){
-      if (hash !== ADMIN_HASH) return err.textContent = '아이디 또는 비밀번호가 틀렸습니다.';
+      const hash = hashes.find(h => h === ADMIN_HASH);
+      if (!hash) return err.textContent = '비밀번호가 틀렸습니다. 👁 를 눌러 입력한 비밀번호를 확인해 보세요.';
       remember({admin:true, h:hash}); return enterAdmin();
     }
     const user = await db('GET', `users/${key}`);
-    if (!user || !user.profile || user.profile.pwHash !== hash) return err.textContent = '아이디 또는 비밀번호가 틀렸습니다.';
+    if (!user || !user.profile) return err.textContent = `가입되지 않은 아이디입니다 (${id}). 아이디를 확인하거나 회원가입을 해 주세요.`;
+    const hash = hashes.find(h => h === user.profile.pwHash);
+    if (!hash) return err.textContent = '비밀번호가 틀렸습니다. 👁 를 눌러 확인해 보세요. 잊어버렸다면 관리자에게 비밀번호 재설정을 부탁하세요.';
     if (user.profile.banned) return err.textContent = '정지된 계정입니다.' + (user.profile.banReason ? ' (사유: ' + user.profile.banReason + ')' : '');
     user.profile.lastLogin = Date.now();
     db('PUT', `users/${key}/profile/lastLogin`, user.profile.lastLogin).catch(()=>{});
