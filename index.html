@@ -202,7 +202,7 @@
       <h3 style="font-size:14px;margin:14px 0 4px">세금 징수</h3>
       <div class="row">
         <select id="taxTarget"><option value="all">전체 회원</option><option value="personal">일반 회원만</option><option value="business">사업자 회원만</option></select>
-        <select id="taxMode"><option value="pct">재산의 % (현금+계좌+적금)</option><option value="fixed">1인당 고정 금액</option></select>
+        <select id="taxMode"><option value="pct">재산의 % (현금+계좌)</option><option value="fixed">1인당 고정 금액</option></select>
       </div>
       <div class="row">
         <input id="taxName" placeholder="세금 이름" value="재산세" style="max-width:120px">
@@ -263,7 +263,7 @@
   <div class="info">
     <span id="userBadge"></span>
     <span>📅 <b id="day">1</b>일차</span>
-    <span>기준금리 <b id="baseRate">3.00</b>%</span>
+    <span id="rateInfo">기준금리 <b id="baseRate">3.00</b>%</span>
     <span>신용점수 <b id="credit">700</b></span>
     <span>순자산 <b id="netWorth">0</b>원</span>
     <span id="saveState"></span>
@@ -304,52 +304,15 @@
     <p class="muted">생활비와 대출 이자는 통장에서 먼저 빠져나가고, 부족하면 현금에서 나갑니다.</p>
   </section>
 
-  <section class="card">
-    <h2>🐷 자유 적금 <small>연 <span id="savRate">0</span>% · 매일 복리</small></h2>
-    <div class="big" id="savings">0원</div>
-    <div class="row">
-      <input type="number" id="savAmt" placeholder="금액 (통장에서 이동)" min="0" step="1000">
-      <button onclick="toSavings()">넣기</button>
-      <button class="sec" onclick="fromSavings()">빼기</button>
-    </div>
-    <p class="muted">중도 인출 시 수수료 1%가 붙습니다.</p>
-  </section>
-
-  <section class="card">
-    <h2>🔒 정기예금 <small>만기까지 묶임 · 높은 금리</small></h2>
-    <div class="row">
-      <input type="number" id="fdAmt" placeholder="금액" min="0" step="10000">
-      <select id="fdTerm">
-        <option value="14">14일</option>
-        <option value="30">30일</option>
-        <option value="60">60일</option>
-      </select>
-      <button onclick="openFD()">가입</button>
-    </div>
-    <p class="muted" id="fdPreview"></p>
-    <table id="fdTable"><thead><tr><th>원금</th><th>금리</th><th>만기</th><th></th></tr></thead><tbody></tbody></table>
-  </section>
-
-  <section class="card">
+  <section class="card" id="loanCard">
     <h2><span id="loanTitle">📉 대출</span> <small>연 <span id="loanRate">0</span>% · 한도 <span id="loanLimit">0</span>원</small></h2>
     <div class="big bad" id="loan">0원</div>
     <div class="row">
       <input type="number" id="loanAmt" placeholder="금액" min="0" step="10000">
-      <button class="red" onclick="borrow()">대출받기</button>
+      <button class="red" id="borrowBtn" onclick="borrow()">대출받기</button>
       <button class="sec" onclick="repay()">상환</button>
     </div>
     <p class="muted">이자는 매일 붙습니다. 이자를 못 내면 연체 → 신용점수 하락. 빚을 감당 못 하면 파산!</p>
-  </section>
-
-  <section class="card">
-    <h2>📈 주식 시장 <small>통장 잔액으로 거래 · 수수료 0.3%</small></h2>
-    <table id="stockTable"><thead><tr><th>종목</th><th>가격</th><th>변동</th><th>보유</th><th>평가액</th></tr></thead><tbody></tbody></table>
-    <div class="row">
-      <select id="stockSel"></select>
-      <input type="number" id="stockQty" placeholder="수량" min="1" step="1">
-      <button onclick="buyStock()">매수</button>
-      <button class="sec" onclick="sellStock()">매도</button>
-    </div>
   </section>
 
   <section class="card wide">
@@ -395,10 +358,7 @@
     <h2>🧾 자산 요약</h2>
     <div class="stat"><span>현금</span><span id="sCash"></span></div>
     <div class="stat"><span>입출금 통장</span><span id="sChk"></span></div>
-    <div class="stat"><span>적금</span><span id="sSav"></span></div>
-    <div class="stat"><span>정기예금</span><span id="sFd"></span></div>
-    <div class="stat"><span>주식</span><span id="sStock"></span></div>
-    <div class="stat"><span>대출</span><span id="sLoan" class="bad"></span></div>
+    <div class="stat" id="loanStat"><span>대출</span><span id="sLoan" class="bad"></span></div>
     <div class="stat"><span>누적 이자 수익</span><span id="sInt" class="good"></span></div>
     <div class="stat"><span>누적 이자 비용</span><span id="sIntCost" class="bad"></span></div>
     <p class="muted">🎯 목표: 순자산 <b>1,000만원</b> 달성!</p>
@@ -426,27 +386,20 @@ const TYPES = {
   personal: { label:'일반 회원', startCash:0, startChk:0, salary:350000, living:30000,
               loanMul:1, loanRateAdj:0, workName:'💼 아르바이트 하기',
               workDesc:'아르바이트는 하루에 한 번. 7일마다 주급이 들어옵니다.',
-              salaryLabel:'주급', livingLabel:'하루 생활비', loanTitle:'📉 개인 대출' },
+              salaryLabel:'주급', livingLabel:'하루 생활비', loanTitle:'📉 남은 대출 (상환만 가능)' },
   business: { label:'사업자 회원', startCash:0, startChk:0, salary:0, living:60000,
               loanMul:2.5, loanRateAdj:-0.5, workName:'🏪 가게 영업하기',
               workDesc:'가게 영업은 하루에 한 번 (매출 변동 큼). 주급이 없는 대신 사업자 대출 한도가 2.5배, 금리 0.5%p 우대.',
               salaryLabel:'주급', livingLabel:'하루 운영비', loanTitle:'🏢 사업자 대출' },
 };
 
-const STOCK_DEFS = [
-  {id:'TECH', name:'한빛전자', price:50000, vol:0.035, drift:0.0008},
-  {id:'FOOD', name:'든든식품', price:20000, vol:0.012, drift:0.0003},
-  {id:'BIO',  name:'새싹바이오', price:8000,  vol:0.07,  drift:0.0005},
-];
 const NEWS = [
-  {t:'중앙은행이 기준금리를 0.25%p 인상했습니다.', rate:+0.25, market:-0.02},
-  {t:'중앙은행이 기준금리를 0.25%p 인하했습니다.', rate:-0.25, market:+0.02},
-  {t:'경기 호황! 주식 시장이 전반적으로 상승합니다.', market:+0.06},
-  {t:'경기 침체 우려로 주식 시장이 하락합니다.', market:-0.07},
-  {t:'물가 상승! 생활비(운영비)가 10% 올랐습니다.', rate:+0.1, living:1.1},
+  {t:'중앙은행이 기준금리를 0.25%p 인상했습니다. (사업자 대출 금리 상승)', rate:+0.25},
+  {t:'중앙은행이 기준금리를 0.25%p 인하했습니다. (사업자 대출 금리 하락)', rate:-0.25},
+  {t:'물가 상승! 생활비(운영비)가 10% 올랐습니다.', living:1.1},
+  {t:'물가 안정! 생활비(운영비)가 5% 내렸습니다.', living:0.95},
   {t:'경기가 좋아 주급이 5% 인상되었습니다.', salary:1.05},
-  {t:'신약 임상 성공 소식! 새싹바이오 급등.', stock:{BIO:+0.25}},
-  {t:'반도체 수요 급감. 한빛전자 하락.', stock:{TECH:-0.12}},
+  {t:'경기 침체로 주급이 3% 삭감되었습니다.', salary:0.97},
 ];
 
 let S = null;        // 게임 상태
@@ -578,10 +531,9 @@ async function flushSave(){
 function newState(type){
   const T = TYPES[type] || TYPES.personal;
   const s = {
-    type, day:1, cash:T.startCash, checking:T.startChk, savings:0, loan:0, fds:[],
+    type, day:1, cash:T.startCash, checking:T.startChk, loan:0,
     baseRate:3.0, credit:700, salary:T.salary, living:T.living,
     worked:false, overdue:0, interestEarned:0, interestPaid:0,
-    stocks: STOCK_DEFS.map(s=>({id:s.id, price:s.price, prev:s.price, qty:0, cost:0})),
     history:[], log:[], won:false, gameOver:false, news:'',
     purchases:[], salesTotal:0, taxPaid:0
   };
@@ -595,12 +547,23 @@ function normalize(g, type){
   if (!g) return base;
   const s = Object.assign({}, base, g);
   s.type = type;
-  s.fds = Array.isArray(g.fds) ? g.fds : Object.values(g.fds || {});
   s.history = Array.isArray(g.history) ? g.history : Object.values(g.history || {});
   s.log = Array.isArray(g.log) ? g.log : Object.values(g.log || {});
   s.purchases = Array.isArray(g.purchases) ? g.purchases : Object.values(g.purchases || {});
-  if (!Array.isArray(g.stocks)) s.stocks = base.stocks;
+  // 없어진 상품(적금·정기예금·주식)에 남아 있던 돈은 개인계좌로 돌려줌
+  const refund = legacyHoldings(g);
+  if (refund > 0){
+    s.checking += refund;
+    s.log.unshift({d:s.day, m:`🔁 적금·정기예금·주식 서비스 종료 → 남은 ${won(refund)}을 개인계좌로 돌려받았습니다`, c:'good'});
+  }
+  delete s.savings; delete s.fds; delete s.stocks;
   return s;
+}
+function legacyHoldings(g){
+  if (!g) return 0;
+  const stocks = Object.values(g.stocks||{}).reduce((a,x)=>a+(x?.price||0)*(x?.qty||0),0);
+  const fds = Object.values(g.fds||{}).reduce((a,f)=>a+(f?.amt||0),0);
+  return Math.round((g.savings||0) + fds + stocks);
 }
 
 function enterGame(profile, game){
@@ -609,6 +572,7 @@ function enterGame(profile, game){
   applyTypeUI();
   $('saveState').textContent = '☁ 저장됨';
   render();
+  if (legacyHoldings(game) > 0) flushSave();   // 돌려준 돈을 바로 저장
   lastShopJson = '';
   startSync();
 }
@@ -617,16 +581,11 @@ function enterGame(profile, game){
 const T_ = () => TYPES[S.type] || TYPES.personal;
 const rates = () => ({
   chk: 0.1,
-  sav: Math.max(0.5, S.baseRate + 0.5),
-  fd: t => Math.max(1, S.baseRate + (t>=60?2.0:t>=30?1.5:1.0)),
   loan: Math.max(2, S.baseRate + 4 + (700 - S.credit)/50 + T_().loanRateAdj),
 });
 const loanLimit = () => Math.max(0, Math.round(((S.credit - 400) * 10000 + Math.max(S.salary,250000)*4) * T_().loanMul / 1000) * 1000);
 function log(msg, cls=''){ S.log.unshift({d:S.day, m:msg, c:cls}); if(S.log.length>150) S.log.pop(); }
-const stockValue = () => S.stocks.reduce((a,s)=>a+s.price*s.qty,0);
-const fdValue = () => S.fds.reduce((a,f)=>a+f.amt,0);
-const netWorth = () => S.cash + S.checking + S.savings + fdValue() + stockValue() - S.loan;
-const nameOf = id => STOCK_DEFS.find(d=>d.id===id).name;
+const netWorth = () => S.cash + S.checking - S.loan;
 function pay(n){
   if (S.checking + S.cash < n) return false;
   const fromChk = Math.min(S.checking, n);
@@ -658,34 +617,8 @@ function withdraw(){
   if (n > S.checking) return toast('통장 잔액이 부족합니다');
   S.checking -= n; S.cash += n; log(`통장 출금 ${won(n)}`); render(); save();
 }
-function toSavings(){
-  const n = amt('savAmt'); if(!n) return toast('금액을 입력하세요');
-  if (n > S.checking) return toast('통장 잔액이 부족합니다');
-  S.checking -= n; S.savings += n; log(`적금 납입 ${won(n)}`); render(); save();
-}
-function fromSavings(){
-  const n = amt('savAmt'); if(!n) return toast('금액을 입력하세요');
-  if (n > S.savings) return toast('적금 잔액이 부족합니다');
-  const fee = Math.round(n*0.01);
-  S.savings -= n; S.checking += n - fee;
-  log(`적금 인출 ${won(n)} (수수료 ${won(fee)})`, 'warn'); render(); save();
-}
-function openFD(){
-  const n = amt('fdAmt'); if(n < 10000) return toast('최소 10,000원부터 가입 가능');
-  if (n > S.checking) return toast('통장 잔액이 부족합니다');
-  const term = Number($('fdTerm').value), r = rates().fd(term);
-  S.checking -= n;
-  S.fds.push({amt:n, rate:r, start:S.day, end:S.day+term});
-  log(`정기예금 가입 ${won(n)} · ${term}일 · 연 ${r.toFixed(2)}%`); render(); save();
-}
-function cancelFD(i){
-  const f = S.fds[i];
-  if(!confirm('중도해지하면 이자 없이 원금의 98%만 돌려받습니다. 해지할까요?')) return;
-  const back = Math.round(f.amt*0.98);
-  S.checking += back; S.fds.splice(i,1);
-  log(`정기예금 중도해지 → ${won(back)} 환급`, 'warn'); render(); save();
-}
 function borrow(){
+  if (S.type !== 'business') return toast('대출은 사업자 회원만 받을 수 있습니다');
   if (S.gameOver) return toast('파산 상태입니다.');
   const n = amt('loanAmt'); if(!n) return toast('금액을 입력하세요');
   if (S.loan + n > loanLimit()) return toast(`한도 초과! 추가 가능: ${won(Math.max(0,loanLimit()-S.loan))}`);
@@ -700,24 +633,6 @@ function repay(){
   if (S.loan < 1) { S.loan = 0; S.credit = Math.min(950, S.credit + 10); log('대출 완납! 신용점수 +10', 'good'); }
   log(`대출 상환 ${won(n)}`, 'good'); render(); save();
 }
-function buyStock(){
-  const s = S.stocks.find(x=>x.id===$('stockSel').value), q = amt('stockQty');
-  if(!q) return toast('수량을 입력하세요');
-  const cost = s.price*q, fee = Math.round(cost*0.003);
-  if (cost + fee > S.checking) return toast('통장 잔액이 부족합니다');
-  S.checking -= cost + fee; s.qty += q; s.cost += cost;
-  log(`${nameOf(s.id)} ${q}주 매수 (${won(cost)})`); render(); save();
-}
-function sellStock(){
-  const s = S.stocks.find(x=>x.id===$('stockSel').value), q = amt('stockQty');
-  if(!q) return toast('수량을 입력하세요');
-  if (q > s.qty) return toast('보유 수량이 부족합니다');
-  const value = s.price*q, fee = Math.round(value*0.003), avg = s.cost/s.qty;
-  const profit = value - avg*q - fee;
-  S.checking += value - fee; s.cost -= avg*q; s.qty -= q;
-  log(`${nameOf(s.id)} ${q}주 매도 (손익 ${profit>=0?'+':''}${won(profit)})`, profit>=0?'good':'bad'); render(); save();
-}
-
 // ===================== 하루 진행 =====================
 function nextDay(n){
   if (S.gameOver) return toast('파산 상태입니다. 새 게임을 시작하세요.');
@@ -730,18 +645,7 @@ function advance(){
   let newsToday = '';
 
   const iChk = S.checking * r.chk/100/365;
-  const iSav = S.savings * r.sav/100/365;
-  S.checking += iChk; S.savings += iSav; S.interestEarned += iChk + iSav;
-
-  S.fds = S.fds.filter(f=>{
-    if (S.day >= f.end){
-      const interest = f.amt * f.rate/100 * (f.end-f.start)/365;
-      S.checking += f.amt + interest; S.interestEarned += interest;
-      log(`정기예금 만기! ${won(f.amt)} + 이자 ${won(interest)}`, 'good');
-      return false;
-    }
-    return true;
-  });
+  S.checking += iChk; S.interestEarned += iChk;
 
   if (!pay(S.living)){
     S.credit = Math.max(300, S.credit - 15);
@@ -762,18 +666,9 @@ function advance(){
 
   if (S.day % 7 === 0 && S.salary > 0){ S.checking += S.salary; log(`주급 입금 +${won(S.salary)}`, 'good'); }
 
-  S.stocks.forEach(s=>{
-    const d = STOCK_DEFS.find(x=>x.id===s.id);
-    s.prev = s.price;
-    const shock = (Math.random()+Math.random()+Math.random()-1.5)/1.5 * 2;
-    s.price = Math.max(100, Math.round(s.price * (1 + d.drift + d.vol*shock)));
-  });
-
   if (Math.random() < 0.12){
     const e = NEWS[Math.floor(Math.random()*NEWS.length)];
     if (e.rate) S.baseRate = Math.min(8, Math.max(0.5, +(S.baseRate + e.rate).toFixed(2)));
-    if (e.market) S.stocks.forEach(s=> s.price = Math.round(s.price*(1+e.market)));
-    if (e.stock) for (const k in e.stock){ const s=S.stocks.find(x=>x.id===k); s.price=Math.round(s.price*(1+e.stock[k])); }
     if (e.living) S.living = Math.round(S.living*e.living);
     if (e.salary && S.salary > 0) S.salary = Math.round(S.salary*e.salary);
     newsToday = e.t; log('📰 ' + e.t, 'warn');
@@ -809,35 +704,23 @@ function render(){
   $('myShopCard').classList.toggle('hidden', S.type !== 'business');
   $('salesTotal').textContent = won(S.salesTotal||0);
   $('taxPaidV').textContent = won(S.taxPaid||0);
-  $('savings').textContent = won(S.savings);
   $('loan').textContent = won(S.loan);
+  // 대출은 사업자만. 일반 회원은 예전에 받은 대출이 남아 있을 때만 (상환용으로) 보여줌
+  const biz = S.type === 'business';
+  $('loanCard').classList.toggle('hidden', !biz && S.loan <= 0);
+  $('borrowBtn').classList.toggle('hidden', !biz);
+  $('loanStat').classList.toggle('hidden', !biz && S.loan <= 0);
+  $('rateInfo').classList.toggle('hidden', !biz);
   $('salary').textContent = S.salary > 0 ? won(S.salary) : '없음';
   $('living').textContent = won(S.living);
   $('workState').textContent = S.worked ? '오늘 완료 ✅' : '';
   $('workBtn').disabled = S.worked;
   $('chkRate').textContent = r.chk.toFixed(1);
-  $('savRate').textContent = r.sav.toFixed(2);
   $('loanRate').textContent = r.loan.toFixed(2);
   $('loanLimit').textContent = loanLimit().toLocaleString('ko-KR');
 
-  const t = Number($('fdTerm').value);
-  $('fdPreview').textContent = `현재 ${t}일 상품 금리: 연 ${r.fd(t).toFixed(2)}%  (14일 ${r.fd(14).toFixed(2)}% / 30일 ${r.fd(30).toFixed(2)}% / 60일 ${r.fd(60).toFixed(2)}%)`;
-  $('fdTable').querySelector('tbody').innerHTML = S.fds.length ? S.fds.map((f,i)=>
-    `<tr><td>${won(f.amt)}</td><td>${f.rate.toFixed(2)}%</td><td>${f.end}일차 (D-${f.end-S.day})</td><td><button class="sec" onclick="cancelFD(${i})">해지</button></td></tr>`).join('')
-    : `<tr><td colspan="4" class="muted">가입한 정기예금이 없습니다.</td></tr>`;
-
-  $('stockTable').querySelector('tbody').innerHTML = S.stocks.map(s=>{
-    const ch = (s.price - s.prev)/s.prev*100;
-    return `<tr><td>${nameOf(s.id)}</td><td>${s.price.toLocaleString()}</td>
-      <td class="${ch>0?'good':ch<0?'bad':''}">${ch>0?'▲':ch<0?'▼':''}${Math.abs(ch).toFixed(2)}%</td>
-      <td>${s.qty}</td><td>${won(s.price*s.qty)}</td></tr>`;
-  }).join('');
-
   $('sCash').textContent = won(S.cash);
   $('sChk').textContent = won(S.checking);
-  $('sSav').textContent = won(S.savings);
-  $('sFd').textContent = won(fdValue());
-  $('sStock').textContent = won(stockValue());
   $('sLoan').textContent = '-' + won(S.loan);
   $('sInt').textContent = won(S.interestEarned);
   $('sIntCost').textContent = won(S.interestPaid);
@@ -874,7 +757,7 @@ function resetGame(){
 // ===================== 관리자 =====================
 // 관리자가 회원 게임을 직접 덮어쓰면 접속 중인 회원의 저장과 충돌하므로,
 // users/{id}/inbox 에 "명령"을 넣고 게임 쪽이 읽어서 적용한 뒤 지운다.
-const EDIT_FIELDS = {cash:'현금', checking:'입출금 통장', savings:'적금', loan:'대출', credit:'신용점수', salary:'주급', living:'생활비/운영비', baseRate:'기준금리(%)'};
+const EDIT_FIELDS = {cash:'현금', checking:'입출금 통장', loan:'대출', credit:'신용점수', salary:'주급', living:'생활비/운영비', baseRate:'기준금리(%)'};
 let adminSettings = {}, adminTreasury = {}, adminProducts = {};
 
 async function enterAdmin(){
@@ -898,9 +781,8 @@ async function sendOp(key, op){ await db('POST', `users/${key}/inbox`, op); }
 
 function userNet(g){
   if (!g) return 0;
-  const stocks = Array.isArray(g.stocks) ? g.stocks.reduce((a,s)=>a+s.price*s.qty,0) : 0;
-  const fds = Object.values(g.fds||{}).reduce((a,f)=>a+f.amt,0);
-  return (g.cash||0)+(g.checking||0)+(g.savings||0)+fds+stocks-(g.loan||0);
+  // 적금·정기예금·주식에 남은 돈은 회원이 다음에 로그인할 때 계좌로 돌아가므로 미리 포함
+  return (g.cash||0)+(g.checking||0)-(g.loan||0)+legacyHoldings(g);
 }
 const ago = t => {
   if (!t) return '-';
@@ -964,7 +846,6 @@ function renderAdmin(){
 function openUser(key){
   const u = adminUsers[key]; if(!u) return;
   const p = u.profile, g = normalize(u.game, p.type), biz = p.type==='business';
-  const fd = g.fds.reduce((a,f)=>a+f.amt,0), st = g.stocks.reduce((a,s)=>a+s.price*s.qty,0);
   const pending = Object.values(u.inbox||{});
   $('modalBody').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -984,9 +865,6 @@ function openUser(key){
         <div class="stat"><span>기준금리</span><span>${g.baseRate.toFixed(2)}%</span></div>
         <div class="stat"><span>현금</span><span>${won(g.cash)}</span></div>
         <div class="stat"><span>입출금 통장</span><span>${won(g.checking)}</span></div>
-        <div class="stat"><span>적금</span><span>${won(g.savings)}</span></div>
-        <div class="stat"><span>정기예금 (${g.fds.length}건)</span><span>${won(fd)}</span></div>
-        <div class="stat"><span>주식</span><span>${won(st)}</span></div>
         <div class="stat"><span>대출</span><span class="bad">${won(g.loan)}</span></div>
         <div class="stat"><span>순자산</span><span>${won(userNet(u.game))}</span></div>
         <div class="stat"><span>주급 / 하루 지출</span><span>${won(g.salary)} / ${won(g.living)}</span></div>
@@ -1102,7 +980,7 @@ function collectTax(){
   const name = $('taxName').value.trim() || '세금', mode = $('taxMode').value, v = Number($('taxValue').value);
   if (!v || v <= 0) return toast('세율 또는 금액을 입력하세요');
   if (mode==='pct' && v > 100) return toast('세율은 100% 이하로 입력하세요');
-  const desc = `${name} 징수: ${mode==='pct' ? `재산(현금+계좌+적금)의 ${v}%` : `1인당 ${won(v)}`}`;
+  const desc = `${name} 징수: ${mode==='pct' ? `재산(현금+계좌)의 ${v}%` : `1인당 ${won(v)}`}`;
   return bulk({t:'tax', name, mode, v}, desc, $('taxTarget').value);
 }
 async function adminDelProduct(pid){
@@ -1148,11 +1026,11 @@ async function clearNotice(){
 
 // ---------- CSV ----------
 function exportCSV(){
-  const head = ['아이디','이름','유형','계좌번호','상호','사업자번호','가입일','상태','진행일','신용점수','현금','통장','적금','대출','순자산','누적매출','낸세금'];
+  const head = ['아이디','이름','유형','계좌번호','상호','사업자번호','가입일','상태','진행일','신용점수','현금','통장','대출','순자산','누적매출','낸세금'];
   const rows = Object.values(adminUsers).filter(u=>u?.profile).map(u=>{
     const p=u.profile, g=u.game||{};
     return [p.id,p.name,p.type==='business'?'사업자':'일반',p.accountNo||'',p.bizName||'',p.bizNo||'',p.created,p.banned?'정지':'정상',
-            g.day||1,g.credit||700,Math.round(g.cash||0),Math.round(g.checking||0),Math.round(g.savings||0),Math.round(g.loan||0),Math.round(userNet(g)),
+            g.day||1,g.credit||700,Math.round(g.cash||0),Math.round(g.checking||0),Math.round(g.loan||0),Math.round(userNet(g)),
             Math.round(g.salesTotal||0),Math.round(g.taxPaid||0)];
   });
   const csv = '﻿' + [head, ...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
@@ -1303,8 +1181,6 @@ function applyOp(op){
     case 'event': {
       const e = NEWS[op.i]; if (!e) return '';
       if (e.rate) S.baseRate = Math.min(8, Math.max(0.5, +(S.baseRate + e.rate).toFixed(2)));
-      if (e.market) S.stocks.forEach(s=> s.price = Math.round(s.price*(1+e.market)));
-      if (e.stock) for (const k in e.stock){ const s=S.stocks.find(x=>x.id===k); s.price=Math.round(s.price*(1+e.stock[k])); }
       if (e.living) S.living = Math.round(S.living*e.living);
       if (e.salary && S.salary > 0) S.salary = Math.round(S.salary*e.salary);
       S.news = e.t; m = '📰 ' + e.t; break; }
@@ -1316,7 +1192,7 @@ function applyOp(op){
       log(sm, 'good'); toast(sm);
       return ''; }
     case 'tax': {       // 관리자 세금 징수
-      const base = S.cash + S.checking + S.savings;
+      const base = S.cash + S.checking;
       const due = Math.max(0, Math.round(op.mode==='pct' ? base*op.v/100 : op.v));
       const paid = Math.min(due, S.checking + S.cash);
       pay(paid); S.taxPaid = (S.taxPaid||0) + paid;
@@ -1341,8 +1217,6 @@ function applyTypeUI(){
 
 // ===================== 시작 =====================
 async function init(){
-  $('stockSel').innerHTML = STOCK_DEFS.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
-  $('fdTerm').addEventListener('change', render);
   window.addEventListener('resize', drawChart);
   window.addEventListener('beforeunload', ()=>{ if (saveTimer) flushSave(); });
   window.addEventListener('keydown', e=>{ if (e.key==='Escape') closeModal(); });
